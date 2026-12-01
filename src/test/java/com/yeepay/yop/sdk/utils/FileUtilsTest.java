@@ -2,7 +2,7 @@
  * Copyright: Copyright (c)2011
  * Company: 易宝支付(YeePay)
  */
-package com.yeepay.yop.sdk.utils;
+package com.gpt.yop.sdk.utils;
 
 import org.junit.Test;
 

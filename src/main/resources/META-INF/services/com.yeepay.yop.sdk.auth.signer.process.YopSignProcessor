@@ -1,2 +1,2 @@
-com.yeepay.yop.sdk.auth.signer.process.YopRsaSignProcessor
-com.yeepay.yop.sdk.auth.signer.process.YopSm2SignProcessor
+com.gpt.yop.sdk.auth.signer.process.YopRsaSignProcessor
+com.gpt.yop.sdk.auth.signer.process.YopSm2SignProcessor

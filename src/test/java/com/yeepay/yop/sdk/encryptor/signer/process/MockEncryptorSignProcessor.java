@@ -2,21 +2,21 @@
  * Copyright: Copyright (c)2011
  * Company: 易宝支付(YeePay)
  */
-package com.yeepay.yop.sdk.encryptor.signer.process;
+package com.gpt.yop.sdk.encryptor.signer.process;
 
 import com.google.common.collect.ImmutableMap;
-import com.yeepay.yop.sdk.auth.credentials.CredentialsItem;
-import com.yeepay.yop.sdk.auth.credentials.PKICredentialsItem;
-import com.yeepay.yop.sdk.auth.signer.process.YopRsaSignProcessor;
-import com.yeepay.yop.sdk.auth.signer.process.YopSignProcessor;
-import com.yeepay.yop.sdk.auth.signer.process.YopSm2SignProcessor;
-import com.yeepay.yop.sdk.encryptor.auth.credentials.MockEncryptorCredentialsItem;
-import com.yeepay.yop.sdk.exception.YopClientException;
-import com.yeepay.yop.sdk.security.CertTypeEnum;
-import com.yeepay.yop.sdk.security.DigestAlgEnum;
-import com.yeepay.yop.sdk.security.rsa.RSA;
-import com.yeepay.yop.sdk.security.rsa.RSAKeyUtils;
-import com.yeepay.yop.sdk.utils.Sm2Utils;
+import com.gpt.yop.sdk.auth.credentials.CredentialsItem;
+import com.gpt.yop.sdk.auth.credentials.PKICredentialsItem;
+import com.gpt.yop.sdk.auth.signer.process.YopRsaSignProcessor;
+import com.gpt.yop.sdk.auth.signer.process.YopSignProcessor;
+import com.gpt.yop.sdk.auth.signer.process.YopSm2SignProcessor;
+import com.gpt.yop.sdk.encryptor.auth.credentials.MockEncryptorCredentialsItem;
+import com.gpt.yop.sdk.exception.YopClientException;
+import com.gpt.yop.sdk.security.CertTypeEnum;
+import com.gpt.yop.sdk.security.DigestAlgEnum;
+import com.gpt.yop.sdk.security.rsa.RSA;
+import com.gpt.yop.sdk.security.rsa.RSAKeyUtils;
+import com.gpt.yop.sdk.utils.Sm2Utils;
 import org.bouncycastle.jcajce.provider.asymmetric.ec.BCECPrivateKey;
 
 import java.util.Map;

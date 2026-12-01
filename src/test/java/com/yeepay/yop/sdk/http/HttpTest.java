@@ -2,7 +2,7 @@
  * Copyright: Copyright (c)2011
  * Company: 易宝支付(YeePay)
  */
-package com.yeepay.yop.sdk.http;
+package com.gpt.yop.sdk.http;
 
 import org.apache.http.HttpStatus;
 import org.apache.http.StatusLine;

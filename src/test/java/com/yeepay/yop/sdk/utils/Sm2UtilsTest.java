@@ -1,4 +1,4 @@
-package com.yeepay.yop.sdk.utils;
+package com.gpt.yop.sdk.utils;
 
 import org.bouncycastle.jcajce.provider.asymmetric.ec.BCECPrivateKey;
 import org.bouncycastle.jcajce.provider.asymmetric.ec.BCECPublicKey;

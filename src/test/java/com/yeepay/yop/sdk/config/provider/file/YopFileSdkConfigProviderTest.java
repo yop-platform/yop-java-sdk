@@ -1,6 +1,6 @@
-package com.yeepay.yop.sdk.config.provider.file;
+package com.gpt.yop.sdk.config.provider.file;
 
-import com.yeepay.yop.sdk.exception.YopClientException;
+import com.gpt.yop.sdk.exception.YopClientException;
 import org.junit.Before;
 import org.junit.Test;
 

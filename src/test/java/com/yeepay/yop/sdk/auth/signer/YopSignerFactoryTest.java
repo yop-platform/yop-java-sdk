@@ -1,6 +1,6 @@
-package com.yeepay.yop.sdk.auth.signer;
+package com.gpt.yop.sdk.auth.signer;
 
-import com.yeepay.yop.sdk.security.SignerTypeEnum;
+import com.gpt.yop.sdk.security.SignerTypeEnum;
 import org.junit.Test;
 
 import static org.junit.Assert.*;

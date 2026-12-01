@@ -2,7 +2,7 @@
  * Copyright: Copyright (c)2011
  * Company: 易宝支付(YeePay)
  */
-package com.yeepay.yop.sdk.auth.signer.process;
+package com.gpt.yop.sdk.auth.signer.process;
 
 import org.junit.Test;
 

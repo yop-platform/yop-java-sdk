@@ -2,21 +2,21 @@
  * Copyright: Copyright (c)2011
  * Company: 易宝支付(YeePay)
  */
-package com.yeepay.yop.sdk.service.common;
+package com.gpt.yop.sdk.service.common;
 
 import com.google.common.collect.Lists;
-import com.yeepay.yop.sdk.auth.SignOptions;
-import com.yeepay.yop.sdk.auth.credentials.PKICredentialsItem;
-import com.yeepay.yop.sdk.auth.credentials.YopCredentials;
-import com.yeepay.yop.sdk.auth.credentials.YopPlatformCredentials;
-import com.yeepay.yop.sdk.auth.credentials.provider.YopPlatformCredentialsProviderRegistry;
-import com.yeepay.yop.sdk.auth.signer.YopSigner;
-import com.yeepay.yop.sdk.auth.signer.process.YopSignProcessor;
-import com.yeepay.yop.sdk.auth.signer.process.YopSignProcessorFactory;
-import com.yeepay.yop.sdk.internal.Request;
-import com.yeepay.yop.sdk.model.BaseRequest;
-import com.yeepay.yop.sdk.security.CertTypeEnum;
-import com.yeepay.yop.sdk.utils.Sm2Utils;
+import com.gpt.yop.sdk.auth.SignOptions;
+import com.gpt.yop.sdk.auth.credentials.PKICredentialsItem;
+import com.gpt.yop.sdk.auth.credentials.YopCredentials;
+import com.gpt.yop.sdk.auth.credentials.YopPlatformCredentials;
+import com.gpt.yop.sdk.auth.credentials.provider.YopPlatformCredentialsProviderRegistry;
+import com.gpt.yop.sdk.auth.signer.YopSigner;
+import com.gpt.yop.sdk.auth.signer.process.YopSignProcessor;
+import com.gpt.yop.sdk.auth.signer.process.YopSignProcessorFactory;
+import com.gpt.yop.sdk.internal.Request;
+import com.gpt.yop.sdk.model.BaseRequest;
+import com.gpt.yop.sdk.security.CertTypeEnum;
+import com.gpt.yop.sdk.utils.Sm2Utils;
 import org.apache.commons.lang3.StringUtils;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.junit.Assert;

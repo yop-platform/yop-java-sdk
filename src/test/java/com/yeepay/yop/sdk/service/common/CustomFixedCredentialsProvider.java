@@ -3,13 +3,13 @@
  * Company: 易宝支付(YeePay)
  */
 
-package com.yeepay.yop.sdk.service.common;
+package com.gpt.yop.sdk.service.common;
 
-import com.yeepay.yop.sdk.auth.credentials.provider.YopFixedCredentialsProvider;
-import com.yeepay.yop.sdk.config.YopAppConfig;
-import com.yeepay.yop.sdk.config.enums.CertStoreType;
-import com.yeepay.yop.sdk.config.provider.file.YopCertConfig;
-import com.yeepay.yop.sdk.security.CertTypeEnum;
+import com.gpt.yop.sdk.auth.credentials.provider.YopFixedCredentialsProvider;
+import com.gpt.yop.sdk.config.YopAppConfig;
+import com.gpt.yop.sdk.config.enums.CertStoreType;
+import com.gpt.yop.sdk.config.provider.file.YopCertConfig;
+import com.gpt.yop.sdk.security.CertTypeEnum;
 
 import java.util.LinkedList;
 import java.util.List;

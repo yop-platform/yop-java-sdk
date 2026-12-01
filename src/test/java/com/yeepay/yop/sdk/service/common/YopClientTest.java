@@ -1,12 +1,12 @@
-package com.yeepay.yop.sdk.service.common;
+package com.gpt.yop.sdk.service.common;
 
-import com.yeepay.yop.sdk.auth.credentials.PKICredentialsItem;
-import com.yeepay.yop.sdk.auth.credentials.YopPKICredentials;
-import com.yeepay.yop.sdk.auth.credentials.provider.YopCredentialsProviderRegistry;
-import com.yeepay.yop.sdk.config.provider.YopSdkConfigProviderRegistry;
-import com.yeepay.yop.sdk.model.YopRequestConfig;
-import com.yeepay.yop.sdk.service.common.request.YopRequest;
-import com.yeepay.yop.sdk.service.common.response.YopResponse;
+import com.gpt.yop.sdk.auth.credentials.PKICredentialsItem;
+import com.gpt.yop.sdk.auth.credentials.YopPKICredentials;
+import com.gpt.yop.sdk.auth.credentials.provider.YopCredentialsProviderRegistry;
+import com.gpt.yop.sdk.config.provider.YopSdkConfigProviderRegistry;
+import com.gpt.yop.sdk.model.YopRequestConfig;
+import com.gpt.yop.sdk.service.common.request.YopRequest;
+import com.gpt.yop.sdk.service.common.response.YopResponse;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
