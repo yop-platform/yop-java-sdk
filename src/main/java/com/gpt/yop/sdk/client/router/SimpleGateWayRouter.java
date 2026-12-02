@@ -148,7 +148,7 @@ public class SimpleGateWayRouter implements GateWayRouter {
             if (isExcludeServerRoots(serverRoot, excludeServerRoots)) {
                 throw new YopClientException("RequestConfig Error, serverRoot excluded:" + serverRoot);
             }
-            addServerRoot(serverRoot, MANUAL_SERVER_ROOT_TYPES);
+//            addServerRoot(serverRoot, MANUAL_SERVER_ROOT_TYPES);
             return new UriResource(serverRoot);
         } else {
             // 独立网关，依然走openapi，serviceName是apiGroup的变形，需要还原
