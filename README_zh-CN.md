@@ -36,14 +36,14 @@
 <dependency>
   <groupId>com.yeepay.yop.sdk</groupId>
   <artifactId>yop-java-sdk</artifactId>
-  <version>4.4.15</version> <!-- 请替换为最新的稳定版本 -->
+  <version>5.0.0</version> <!-- 请替换为最新的稳定版本 -->
 </dependency>
 ```
 
 **Gradle 用户:**
 请在您的 `build.gradle` 文件中添加以下依赖：
 ```groovy
-implementation 'com.yeepay.yop.sdk:yop-java-sdk:4.4.15' // 请替换为最新的稳定版本
+implementation 'com.yeepay.yop.sdk:yop-java-sdk:5.0.0' // 请替换为最新的稳定版本
 ```
 
 ### 3. 配置您的商户凭证

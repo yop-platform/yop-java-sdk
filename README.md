@@ -36,14 +36,14 @@ Add the following dependency to your project's `pom.xml` file:
 <dependency>
   <groupId>com.yeepay.yop.sdk</groupId>
   <artifactId>yop-java-sdk</artifactId>
-  <version>4.4.15</version> <!-- Please replace with the latest stable version -->
+  <version>5.0.0</version> <!-- Please replace with the latest stable version -->
 </dependency>
 ```
 
 **Gradle Users:**
 Add the following dependency to your `build.gradle` file:
 ```groovy
-implementation 'com.yeepay.yop.sdk:yop-java-sdk:4.4.15' // Please replace with the latest stable version
+implementation 'com.yeepay.yop.sdk:yop-java-sdk:5.0.0' // Please replace with the latest stable version
 ```
 
 ### 3. Configure Your Merchant Credentials

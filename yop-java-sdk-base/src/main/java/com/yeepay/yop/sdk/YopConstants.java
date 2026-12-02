@@ -21,7 +21,7 @@ import java.util.UUID;
  */
 public interface YopConstants {
 
-    String VERSION = "4.4.15";
+    String VERSION = "5.0.0";
 
     String DEFAULT_ENCODING = "UTF-8";
 
