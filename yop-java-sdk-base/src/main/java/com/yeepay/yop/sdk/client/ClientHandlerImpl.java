@@ -52,6 +52,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Future;
 
+import static com.yeepay.yop.sdk.YopConstants.REPORT_API_URI;
 import static com.yeepay.yop.sdk.internal.RequestAnalyzer.*;
 import static com.yeepay.yop.sdk.utils.ClientUtils.isBasicClient;
 
@@ -273,9 +274,10 @@ public class ClientHandlerImpl implements ClientHandler {
             request.setEndpoint(getUriResource().getResource());
             request.addHeader(Headers.YOP_SDK_SOURCE, sdkSource);
 
-            // 发起http调用
+            // 发起http调用，上报接口在异步线程执行，失败不代表域名不健康，不进入熔断统计
             if (isCircuitBreakerEnable() && null != circuitBreaker && !BooleanUtils.isFalse(request.getOriginalRequestObject()
-                    .getRequestConfig().getEnableCircuitBreaker())) {
+                    .getRequestConfig().getEnableCircuitBreaker())
+                    && !REPORT_API_URI.equals(getInput().getInput().getOperationId())) {
                 return circuitBreaker.execute(request, this);
             } else {
                 return doExecute(request, this);

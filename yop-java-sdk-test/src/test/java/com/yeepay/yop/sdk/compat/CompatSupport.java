@@ -20,7 +20,10 @@ import java.net.URI;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * title: 兼容回归公共方法<br>
@@ -99,6 +102,26 @@ public final class CompatSupport {
                 .withPreferredYosEndPoint(Collections.singletonList(URI.create(serverRoot)))
                 .withSandboxEndPoint(serverRoot)
                 .withClientConfiguration(configuration)
+                .build();
+    }
+
+    /**
+     * 主备两个域名：主域名权重 1、备域名权重 0，主域名熔断后才切到备域名
+     */
+    public static YopClient client(String primary, String backup) {
+        URI primaryUri = URI.create(primary), backupUri = URI.create(backup);
+        Map<URI, Integer> weights = new HashMap<>();
+        weights.put(primaryUri, 1);
+        weights.put(backupUri, 0);
+        return YopClientBuilder.builder()
+                .withYopSdkConfigProvider(new LocalSdkConfigProvider(primary))
+                .withEndpoint(primary)
+                .withPreferredEndPoint(Arrays.asList(primaryUri, backupUri))
+                .withEndPointWeightMap(weights)
+                .withYosEndpoint(primary)
+                .withPreferredYosEndPoint(Collections.singletonList(primaryUri))
+                .withSandboxEndPoint(primary)
+                .withClientConfiguration(new ClientConfiguration())
                 .build();
     }
 
