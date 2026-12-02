@@ -88,7 +88,9 @@ public class YopSm4CallbackProtocol extends AbstractYopCallbackProtocol {
                             .withMetaInfo("headers", originRequest.getHeaders()).build();
                 }
             } catch (Exception e) {
-                LOGGER.warn("fail to parse YopSm4CallbackProtocol with key:" +  isvEncryptKey.getValue() + ", ex:", e);
+                // 不输出密钥本身
+                LOGGER.warn("fail to parse YopSm4CallbackProtocol, appKey:{}, exType:{}", customerIdentification,
+                        e.getClass().getName(), e);
             }
         }
         throw new YopClientException("fail to parse YopSm4CallbackProtocol, appKey:" + customerIdentification);
