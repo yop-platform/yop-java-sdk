@@ -208,7 +208,7 @@ public class ClientReporter {
         while (!yopReportsQueue.offer(report)) {
             YopReport oldReport = yopReportsQueue.poll();
             if (oldReport != null) {
-                LOGGER.info("Discard Old ReportEvent, value:{}", oldReport);
+                LOGGER.debug("Discard Old ReportEvent, value:{}", oldReport);
             }
         }
     }

@@ -144,8 +144,8 @@ public class YopSm2CallbackProtocol extends AbstractYopCallbackProtocol {
         final YopPlatformCredentials platformCredentials = YopPlatformCredentialsProviderRegistry.getProvider().
                 getCredentials(originRequest.getProvider(), originRequest.getEnv(), appKey, platformSerialNo, serverRoot);
         if (!YopSignProcessorFactory.getSignProcessor(certType.getValue()).verify(plainText, args[0], platformCredentials.getCredential())) {
-            LOGGER.warn("callback sign verify failure, content:{}, signature:{}, platformSerialNo:{}, requestId:{}.",
-                    plainText, signature, platformCredentials.getSerialNo(), yopRequestId);
+            LOGGER.warn("callback sign verify failure, contentLength:{}, platformSerialNo:{}, requestId:{}.",
+                    StringUtils.length(plainText), platformCredentials.getSerialNo(), yopRequestId);
             return false;
         }
         return true;

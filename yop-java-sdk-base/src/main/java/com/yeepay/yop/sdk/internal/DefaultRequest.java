@@ -422,7 +422,10 @@ public class DefaultRequest<T extends BaseRequest> implements Request<T> {
         if (!getHeaders().isEmpty()) {
             builder.append("Headers: (");
             for (Map.Entry<String, String> stringStringEntry : getHeaders().entrySet()) {
-                builder.append(stringStringEntry.getKey()).append(": ").append(stringStringEntry.getValue()).append(", ");
+                // Authorization 在有效期内可被重放，不输出
+                final String headerValue = Headers.AUTHORIZATION.equalsIgnoreCase(stringStringEntry.getKey())
+                        ? "******" : stringStringEntry.getValue();
+                builder.append(stringStringEntry.getKey()).append(": ").append(headerValue).append(", ");
             }
 
             builder.append(") ");

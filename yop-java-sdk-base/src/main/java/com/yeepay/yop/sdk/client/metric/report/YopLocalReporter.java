@@ -31,7 +31,7 @@ public class YopLocalReporter implements YopReporter {
 
     @Override
     public void report(YopReport report) throws YopReportException {
-        LOGGER.info("YopReport Received, value:{}", report);
+        LOGGER.debug("YopReport Received, value:{}", report);
     }
 
     @Override

@@ -72,7 +72,7 @@ public class YopMetadataResponseAnalyzer implements HttpResponseAnalyzer {
 
     private void handleYopResponseMetadata(YopResponseMetadata metadata) {
         if (StringUtils.equals(metadata.getYopVia(), YopConstants.DEFAULT_SANDBOX_VIA)) {
-            LOGGER.info("response from sandbox-gateway");
+            LOGGER.debug("response from sandbox-gateway");
         }
     }
 }

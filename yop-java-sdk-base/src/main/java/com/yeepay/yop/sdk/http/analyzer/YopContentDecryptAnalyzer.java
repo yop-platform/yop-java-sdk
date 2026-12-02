@@ -104,12 +104,14 @@ public class YopContentDecryptAnalyzer implements HttpResponseAnalyzer {
                     valReadWriteCtx.set(path, encryptor.decryptFromBase64(encryptVal, encryptOptions));
                 }
             } catch (Exception e) {
-                LOGGER.error("error when decrypt, path:" + path + ", json:" + jsonBizContent, e);
+                LOGGER.error("error when decrypt, path:{}, contentLength:{}, exType:{}", path, jsonBizContent.length(),
+                        e.getClass().getName(), e);
             }
         }
         yopResp.put(YOP_JSON_CONTENT_BIZ_KEY, valReadWriteCtx.json());
         String decryptedContent = JsonUtils.toJsonString(yopResp);
-        LOGGER.debug("json request decrypted, source:{}, target:{}, options:{}", content, decryptedContent, encryptOptions);
+        LOGGER.debug("json response decrypted, sourceLength:{}, targetLength:{}, alg:{}", content.length(),
+                decryptedContent.length(), encryptOptions.getAlg());
         httpResponse.setContent(decryptedContent);
     }
 
