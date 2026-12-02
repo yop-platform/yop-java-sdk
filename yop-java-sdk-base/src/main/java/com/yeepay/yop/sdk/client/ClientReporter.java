@@ -13,6 +13,7 @@ import com.yeepay.yop.sdk.client.metric.YopFailureItem;
 import com.yeepay.yop.sdk.client.metric.YopFailureList;
 import com.yeepay.yop.sdk.client.metric.YopStatus;
 import com.yeepay.yop.sdk.client.metric.event.host.YopHostRequestEvent;
+import com.yeepay.yop.sdk.client.metric.report.AbstractYopReport;
 import com.yeepay.yop.sdk.client.metric.report.YopRemoteReporter;
 import com.yeepay.yop.sdk.client.metric.report.YopReport;
 import com.yeepay.yop.sdk.client.metric.report.YopReporter;
@@ -23,6 +24,7 @@ import com.yeepay.yop.sdk.config.provider.file.YopReportConfig;
 import com.yeepay.yop.sdk.constants.CharacterConstants;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -211,7 +213,7 @@ public class ClientReporter {
         }
     }
 
-    private static Deque<YopReport> currentReportQueue(String provider, String env) {
+    static Deque<YopReport> currentReportQueue(String provider, String env) {
         return YOP_HOST_REQUEST_QUEUE_MAP.computeIfAbsent(getMapKey(provider, env),
                 p -> new LinkedBlockingDeque<>(getReportConfig(provider, env).getMaxQueueSize()));
     }
@@ -398,23 +400,77 @@ public class ClientReporter {
         try {
             REMOTE_REPORTER.batchReport(provider, env, reports);
         } catch (Exception ex) {
-            LOGGER.warn("Remote Report Fail, exType:{}, exMsg:{}, But Will Retry.", ex.getClass().getCanonicalName(),
-                    StringUtils.defaultString(ex.getMessage()));
-            tryEnqueue(provider, env, reports);
+            onReportSendFail(provider, env, reports, ex);
         }
     }
 
-    private static void tryEnqueue(String provider, String env, List<YopReport> reports) {
+    /**
+     * 只有请求还没发出去的连接阶段异常才回队，业务错误、读超时等直接丢弃，避免同一批数据占满队列
+     */
+    static void onReportSendFail(String provider, String env, List<YopReport> reports, Throwable ex) {
+        final Throwable matched = matchRetryException(provider, env, ex);
+        final Throwable shown = null != matched ? matched : ExceptionUtils.getRootCause(ex);
+        final Throwable logged = null != shown ? shown : ex;
+        if (null == matched) {
+            LOGGER.warn("Remote Report Dropped, size:{}, exType:{}, exMsg:{}.", CollectionUtils.size(reports),
+                    logged.getClass().getCanonicalName(), StringUtils.defaultString(logged.getMessage()));
+            return;
+        }
+        tryEnqueue(provider, env, reports, logged);
+    }
+
+    private static Throwable matchRetryException(String provider, String env, Throwable ex) {
+        final Set<String> retryExceptions = getRetryExceptions(provider, env);
+        for (Throwable item : ExceptionUtils.getThrowables(ex)) {
+            final String exType = item.getClass().getCanonicalName();
+            if (retryExceptions.contains(exType)
+                    || retryExceptions.contains(exType + CharacterConstants.COLON + StringUtils.defaultString(item.getMessage()))) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    private static Set<String> getRetryExceptions(String provider, String env) {
+        final YopSdkConfig sdkConfig = YopSdkConfigProviderRegistry.getProvider().getConfig(provider, env);
+        if (null != sdkConfig && null != sdkConfig.getYopHttpClientConfig()
+                && CollectionUtils.isNotEmpty(sdkConfig.getYopHttpClientConfig().getRetryExceptions())) {
+            return sdkConfig.getYopHttpClientConfig().getRetryExceptions();
+        }
+        return ClientConfiguration.DEFAULT_RETRY_EXCEPTIONS;
+    }
+
+    private static void tryEnqueue(String provider, String env, List<YopReport> reports, Throwable ex) {
         if (CollectionUtils.isEmpty(reports)) {
             return;
         }
+        final int maxRetryCount = Math.max(getReportConfig(provider, env).getReportMaxRetryCount(), 0);
+        int dropped = 0, requeued = 0, attempt = 0;
         for (int i = reports.size() - 1; i >= 0; i--) {
-            try {
-                currentReportQueue(provider, env).push(reports.get(i));
-            } catch (Exception ex) {
-                LOGGER.warn("Report ReEnqueue Fail, exType:{}, exMsg:{}, ", ex.getClass().getCanonicalName(),
-                        StringUtils.defaultString(ex.getMessage()));
+            final YopReport report = reports.get(i);
+            if (report instanceof AbstractYopReport) {
+                attempt = ((AbstractYopReport) report).increaseSendFailCount();
+                if (attempt > maxRetryCount) {
+                    dropped++;
+                    continue;
+                }
             }
+            try {
+                currentReportQueue(provider, env).push(report);
+                requeued++;
+            } catch (Exception e) {
+                dropped++;
+                LOGGER.warn("Report ReEnqueue Fail, exType:{}, exMsg:{}, ", e.getClass().getCanonicalName(),
+                        StringUtils.defaultString(e.getMessage()));
+            }
+        }
+        if (requeued > 0) {
+            LOGGER.warn("Remote Report Fail, attempt:{}, requeued:{}, exType:{}, exMsg:{}.", attempt, requeued,
+                    ex.getClass().getCanonicalName(), StringUtils.defaultString(ex.getMessage()));
+        }
+        if (dropped > 0) {
+            LOGGER.warn("Remote Report Dropped After {} Attempts, size:{}, exType:{}, exMsg:{}.", maxRetryCount + 1, dropped,
+                    ex.getClass().getCanonicalName(), StringUtils.defaultString(ex.getMessage()));
         }
     }
 

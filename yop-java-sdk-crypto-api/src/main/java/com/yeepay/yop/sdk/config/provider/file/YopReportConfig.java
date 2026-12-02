@@ -82,6 +82,12 @@ public class YopReportConfig implements Serializable {
     @JsonProperty("exclude_resources")
     private Set<String> excludeResources;
 
+    /**
+     * 上报首次失败后还能回队的次数，0 表示失败不回队。只有连接阶段的异常(匹配 retry_exceptions)才回队
+     */
+    @JsonProperty("report_max_retry_count")
+    private int reportMaxRetryCount = 2;
+
     public boolean isEnable() {
         return enable;
     }
@@ -161,4 +167,12 @@ public class YopReportConfig implements Serializable {
     public void setExcludeResources(Set<String> excludeResources) {
         this.excludeResources = excludeResources;
     }
+    public int getReportMaxRetryCount() {
+        return reportMaxRetryCount;
+    }
+
+    public void setReportMaxRetryCount(int reportMaxRetryCount) {
+        this.reportMaxRetryCount = reportMaxRetryCount;
+    }
+
 }

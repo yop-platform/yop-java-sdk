@@ -32,7 +32,11 @@
       "java.net.NoRouteToHostException",
       "org.apache.http.conn.ConnectTimeoutException", "com.yeepay.shade.org.apache.http.conn.ConnectTimeoutException",
       "org.apache.http.conn.HttpHostConnectException", "com.yeepay.shade.org.apache.http.conn.HttpHostConnectException",
-      "java.net.ConnectException:Connection timed out","java.net.ConnectException:连接超时"
+      "java.net.ConnectException:Connection timed out","java.net.ConnectException:连接超时",
+      "java.net.ConnectException:Network is unreachable (connect failed)",
+      "java.net.SocketException:Network is unreachable (connect failed)",
+      "java.net.ConnectException:Network is unreachable",
+      "java.net.SocketException:Network is unreachable"
     ],
     "max_retry_count": 3,
     "circuit_breaker": {

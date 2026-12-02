@@ -12,6 +12,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import java.net.InetAddress;
+import java.util.Collections;
 import java.util.Set;
 
 import static com.google.common.base.Preconditions.checkArgument;
@@ -176,7 +177,11 @@ public class ClientConfiguration {
 
     private int maxRetryCount = 3;
 
-    private Set<String> retryExceptions = Sets.newHashSet("java.net.UnknownHostException",
+    /**
+     * 默认可重试异常：只包含请求还没发出去的连接阶段异常，按「类型」或「类型:message」精确匹配，需与 yop_sdk_config_default.json 保持一致
+     */
+    public static final Set<String> DEFAULT_RETRY_EXCEPTIONS = Collections.unmodifiableSet(Sets.newHashSet(
+            "java.net.UnknownHostException",
             "java.net.ConnectException:No route to host (connect failed)",
             "java.net.ConnectException:Connection refused (Connection refused)",
             "java.net.ConnectException:Connection refused: connect",
@@ -184,7 +189,14 @@ public class ClientConfiguration {
             "java.net.NoRouteToHostException",
             "org.apache.http.conn.ConnectTimeoutException", "com.yeepay.shade.org.apache.http.conn.ConnectTimeoutException",
             "org.apache.http.conn.HttpHostConnectException", "com.yeepay.shade.org.apache.http.conn.HttpHostConnectException",
-            "java.net.ConnectException:Connection timed out","java.net.ConnectException:连接超时");
+            "java.net.ConnectException:Connection timed out", "java.net.ConnectException:连接超时",
+            // 网络不可达：JDK8 为「(connect failed)」后缀，JDK13+ 的 NioSocketImpl 抛 SocketException 且无后缀
+            "java.net.ConnectException:Network is unreachable (connect failed)",
+            "java.net.SocketException:Network is unreachable (connect failed)",
+            "java.net.ConnectException:Network is unreachable",
+            "java.net.SocketException:Network is unreachable"));
+
+    private Set<String> retryExceptions = Sets.newHashSet(DEFAULT_RETRY_EXCEPTIONS);
 
     private YopCircuitBreakerConfig circuitBreakerConfig = YopCircuitBreakerConfig.DEFAULT_CONFIG;
 
