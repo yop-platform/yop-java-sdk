@@ -74,7 +74,7 @@ public class KeepAsRawStringDeserializerTest {
     }
 
     /**
-     * 外部直接使用ObjectMapper时拿不到透传的原始报文，低版本JDK走反射、高版本JDK走重建，二者结果需语义一致
+     * 外部直接使用ObjectMapper时拿不到透传的原始报文，所有JDK都走重建，结果须与透传原始报文语义一致
      */
     @Test
     public void testLargeJsonWithoutRawJsonAttribute() throws IOException {
@@ -87,6 +87,21 @@ public class KeepAsRawStringDeserializerTest {
         Assert.assertTrue(response.getStringResult().contains("1.10"));
         Assert.assertTrue(response.getStringResult().contains("12345678901234567890123"));
         Assert.assertEquals(load(content).getResult(), response.getResult());
+    }
+
+    /**
+     * 拿不到原始报文时重建会去掉空白，结果须仍可再次解析；null 结果保持现有的空结果处理
+     */
+    @Test
+    public void testLargeJsonRebuildCompactAndNull() throws IOException {
+        final String spaced = "{ \"code\" : \"OPR00000\", \"items\" : [ 1, 2 ] }";
+        final YopResponse response = new YopResponse();
+        JsonUtils.getObjectMapper().readerForUpdating(response).readValue(buildContent(spaced, STRING_READER_THRESHOLD));
+        Assert.assertEquals("{\"code\":\"OPR00000\",\"items\":[1,2]}", response.getStringResult());
+        Assert.assertEquals(JsonUtils.getObjectMapper().readTree(spaced), JsonUtils.getObjectMapper().readTree(response.getStringResult()));
+
+        Assert.assertEquals(load(buildContent("null", 16)).getStringResult(),
+                load(buildContent("null", STRING_READER_THRESHOLD)).getStringResult());
     }
 
     private YopResponse load(String content) throws IOException {
