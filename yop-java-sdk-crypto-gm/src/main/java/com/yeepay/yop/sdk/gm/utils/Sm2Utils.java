@@ -181,6 +181,40 @@ public class Sm2Utils {
     }
 
     /**
+     * sm2 密钥签名，指定用户标识 userId(withId)。现有 {@link #sign(String, BCECPrivateKey)} 使用默认 userId 1234567812345678，不受影响
+     *
+     * @param data   原文
+     * @param priKey 私钥
+     * @param withId 用户标识，为 null 时等同默认 userId
+     * @return URL 安全的 base64 编码签名(64 字节 R+S)
+     */
+    public static String signWithId(String data, BCECPrivateKey priKey, byte[] withId) {
+        try {
+            return Encodes.encodeUrlSafeBase64(signWithId(priKey, data.getBytes(Charsets.UTF_8), withId));
+        } catch (CryptoException e) {
+            throw new YopClientException("UnexpectedError, Sign Fail, ex:", e);
+        }
+    }
+
+    /**
+     * sm2 密钥验签，指定用户标识 userId(withId)
+     *
+     * @param data      原文
+     * @param signature base64 编码签名(64 字节 R+S)
+     * @param publicKey 公钥
+     * @param withId    用户标识，为 null 时等同默认 userId
+     * @return 验签结果
+     */
+    public static boolean verifySignWithId(String data, String signature, BCECPublicKey publicKey, byte[] withId) {
+        try {
+            byte[] signByte = Encodes.decodeBase64(signature);
+            return verifyWithId(publicKey, data.getBytes(Charsets.UTF_8), encodeSM2SignToDER(signByte), withId);
+        } catch (IOException e) {
+            throw new YopClientException("UnexpectedError, VerifySign Fail, ex:", e);
+        }
+    }
+
+    /**
      * 把64字节的纯R+S字节数组编码成DER编码
      *
      * @param rawSign 64字节数组形式的SM2签名值，前32字节为R，后32字节为S
@@ -212,12 +246,25 @@ public class Sm2Utils {
      * @throws CryptoException
      */
     public static byte[] sign(BCECPrivateKey priKey, byte[] srcData) throws CryptoException {
+        return signWithId(priKey, srcData, null);
+    }
+
+    /**
+     * 签名，指定用户标识
+     *
+     * @param priKey  私钥
+     * @param srcData 原文
+     * @param withId  用户标识，为 null 时等同默认 userId
+     * @return 64字节的纯R+S字节流
+     * @throws CryptoException
+     */
+    public static byte[] signWithId(BCECPrivateKey priKey, byte[] srcData, byte[] withId) throws CryptoException {
         ECParameterSpec parameterSpec = priKey.getParameters();
         ECDomainParameters domainParameters = new ECDomainParameters(parameterSpec.getCurve(), parameterSpec.getG(),
                 parameterSpec.getN(), parameterSpec.getH());
         ECPrivateKeyParameters priKeyParameters = new ECPrivateKeyParameters(priKey.getD(), domainParameters);
         //der编码后的签名值
-        byte[] derSign = sign(priKeyParameters, null, srcData);
+        byte[] derSign = sign(priKeyParameters, withId, srcData);
 
         //der解码过程
         ASN1Sequence as = DERSequence.getInstance(derSign);
@@ -265,11 +312,24 @@ public class Sm2Utils {
      * @return
      */
     public static boolean verify(BCECPublicKey pubKey, byte[] srcData, byte[] sign) {
+        return verifyWithId(pubKey, srcData, sign, null);
+    }
+
+    /**
+     * 验签，指定用户标识
+     *
+     * @param pubKey  公钥
+     * @param srcData 原文
+     * @param sign    DER编码的签名值
+     * @param withId  用户标识，为 null 时等同默认 userId
+     * @return 验签结果
+     */
+    public static boolean verifyWithId(BCECPublicKey pubKey, byte[] srcData, byte[] sign, byte[] withId) {
         ECParameterSpec parameterSpec = pubKey.getParameters();
         ECDomainParameters domainParameters = new ECDomainParameters(parameterSpec.getCurve(), parameterSpec.getG(),
                 parameterSpec.getN(), parameterSpec.getH());
         ECPublicKeyParameters pubKeyParameters = new ECPublicKeyParameters(pubKey.getQ(), domainParameters);
-        return verify(pubKeyParameters, null, srcData, sign);
+        return verify(pubKeyParameters, withId, srcData, sign);
     }
 
     /**
