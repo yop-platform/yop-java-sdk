@@ -38,11 +38,14 @@ public class LocalGateway implements AutoCloseable {
 
     private volatile String lastRequestId;
 
+    private volatile byte[] lastBody = new byte[0];
+
     public LocalGateway() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             hits.incrementAndGet();
             lastRequestId = exchange.getRequestHeaders().getFirst("x-yop-request-id");
+            lastBody = readAll(exchange.getRequestBody());
             try {
                 if (delayMillis > 0) {
                     Thread.sleep(delayMillis);
@@ -85,6 +88,19 @@ public class LocalGateway implements AutoCloseable {
     public LocalGateway echoRequestId() {
         this.requestId = null;
         return this;
+    }
+
+    public String lastBody() {
+        return new String(lastBody, StandardCharsets.ISO_8859_1);
+    }
+
+    private static byte[] readAll(java.io.InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buffer = new byte[4096];
+        for (int n; (n = in.read(buffer)) != -1; ) {
+            out.write(buffer, 0, n);
+        }
+        return out.toByteArray();
     }
 
     public String lastRequestId() {
