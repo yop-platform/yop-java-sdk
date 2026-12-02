@@ -6,6 +6,7 @@ package com.yeepay.yop.sdk.utils;
 
 import org.apache.commons.lang3.StringUtils;
 import org.junit.Assert;
+import org.junit.Assume;
 import org.junit.Test;
 
 import java.io.File;
@@ -52,6 +53,8 @@ public class FileUtilsTest {
 
     @Test
     public void testFileInputStream() throws Exception {
+        // 反射读取 JDK 私有字段，JDK16+ 默认不开放 java.io
+        Assume.assumeTrue(System.getProperty("java.specification.version").startsWith("1."));
         final FileInputStream fileInputStream = new FileInputStream(new File(System.getProperty("user.dir") + "/src/test/resources/test.txt"));
         final Field pathField = FileInputStream.class.getDeclaredField("path");
         pathField.setAccessible(true);

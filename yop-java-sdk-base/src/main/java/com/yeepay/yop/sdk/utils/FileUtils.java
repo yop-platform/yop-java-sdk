@@ -1,23 +1,20 @@
 package com.yeepay.yop.sdk.utils;
 
-import com.google.common.collect.Maps;
 import com.yeepay.yop.sdk.constants.CharacterConstants;
 import com.yeepay.yop.sdk.exception.YopClientException;
+import com.yeepay.yop.sdk.internal.mime.MediaType;
+import com.yeepay.yop.sdk.internal.mime.MimeType;
+import com.yeepay.yop.sdk.internal.mime.MimeTypes;
+import com.yeepay.yop.sdk.internal.mime.metadata.Metadata;
 import com.yeepay.yop.sdk.model.yos.YosDownloadInputStream;
 import com.yeepay.yop.sdk.model.yos.YosDownloadResponse;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.tika.config.TikaConfig;
-import org.apache.tika.metadata.HttpHeaders;
-import org.apache.tika.metadata.Metadata;
-import org.apache.tika.mime.MimeTypeException;
-import org.apache.tika.parser.AutoDetectParser;
-import org.apache.tika.sax.BodyContentHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.xml.sax.ContentHandler;
 
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -40,6 +37,8 @@ public final class FileUtils {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FileUtils.class);
 
+    private static final String DEFAULT_FILE_EXT = ".bin";
+
     public static String getFileName(InputStream file) {
         String fileName;
 //        if (file instanceof FileInputStream) {
@@ -56,41 +55,8 @@ public final class FileUtils {
         return System.currentTimeMillis() + "-yop-" + RandomStringUtils.randomAlphanumeric(len) + fileExt;
     }
 
-    private static String getMimeType(File file) {
-        String mimeType = "application/octet-stream";
-        InputStream stream = null;
-        try {
-            stream = new FileInputStream(file);
-            mimeType = getMimeType(stream);
-        } catch (Exception e) {
-            LOGGER.error("error when getMimeType, ex:", e);
-        } finally {
-            StreamUtils.closeQuietly(stream);
-        }
-
-        return mimeType;
-    }
-
-    private static String getMimeType(InputStream stream) {
-        String mimeType = "application/octet-stream";
-        AutoDetectParser parser = new AutoDetectParser();
-        parser.setParsers(Maps.newHashMap());
-
-        Metadata metadata = new Metadata();
-
-        try {
-            ContentHandler contenthandler = new BodyContentHandler();
-            parser.parse(stream, contenthandler, metadata);
-            mimeType = metadata.get(HttpHeaders.CONTENT_TYPE);
-        } catch (Exception e) {
-            LOGGER.error("error when getMimeType, ex:", e);
-        }
-
-        return mimeType;
-    }
-
     public static String getFileExt(File file) {
-        String fileExt = ".bin";
+        String fileExt = DEFAULT_FILE_EXT;
         InputStream stream = null;
         try {
             stream = new FileInputStream(file);
@@ -104,12 +70,25 @@ public final class FileUtils {
         return fileExt;
     }
 
+    /**
+     * 按文件头魔数识别扩展名，规则库为内置的 Tika mime 库(com/yeepay/yop/sdk/internal/mime/tika-mimetypes.xml)，
+     * 识别结果与原先依赖 tika-core 时一致；识别不到时为 .bin。
+     * 只读取流的前部用于识别，调用方负责 reset
+     *
+     * @param stream 文件流
+     * @return 扩展名，如 .png
+     */
     public static String getFileExt(InputStream stream) {
-        String fileExt = ".bin";
+        String fileExt = DEFAULT_FILE_EXT;
         try {
-            String mimeType = getMimeType(stream);
-            fileExt = TikaConfig.getDefaultConfig().getMimeRepository().getRegisteredMimeType(mimeType).getExtension();
-        } catch (MimeTypeException e) {
+            final InputStream markable = stream.markSupported() ? stream : new BufferedInputStream(stream);
+            final MimeTypes mimeTypes = MimeTypes.getDefaultMimeTypes();
+            final MediaType mediaType = mimeTypes.detect(markable, new Metadata());
+            final MimeType mimeType = null != mediaType ? mimeTypes.getRegisteredMimeType(mediaType.toString()) : null;
+            if (null != mimeType) {
+                fileExt = mimeType.getExtension();
+            }
+        } catch (Exception e) {
             LOGGER.error("error when getFileExt, ex:", e);
         }
         return fileExt;
