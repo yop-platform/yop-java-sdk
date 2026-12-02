@@ -35,14 +35,12 @@
 
         <git-commit-id-plugin.version>4.9.10</git-commit-id-plugin.version>
 
-        <commons-lang3.version>3.6</commons-lang3.version>
+        <commons-lang3.version>3.18.0</commons-lang3.version>
         <commons-codec.version>1.10</commons-codec.version>
         <commons-collections4.version>4.1</commons-collections4.version>
-        <commons-io.version>2.14.0</commons-io.version>
-        <guava.version>30.0-jre</guava.version>
-        <jackson.version>2.13.4</jackson.version>
-        <!-- databind单独管理: 2.13.4.2为CVE-2022-42003/42004修复版, core、annotations无对应补丁版本 -->
-        <jackson-databind.version>2.13.4.2</jackson-databind.version>
+        <commons-io.version>2.18.0</commons-io.version>
+        <guava.version>33.4.8-jre</guava.version>
+        <jackson.version>2.15.4</jackson.version>
         <joda-time.version>2.9.4</joda-time.version>
         <junit.version>4.13.2</junit.version>
         <!-- 默认跳过测试(发布流程沿用), CI中通过 -Dsurefire.skip=false 显式开启 -->
@@ -51,9 +49,9 @@
         <slf4j-api.version>1.7.21</slf4j-api.version>
         <swagger-annotations-version>1.5.15</swagger-annotations-version>
         <bouncycastle.version>1.87</bouncycastle.version>
-        <httpcore.version>4.4.13</httpcore.version>
-        <httpcomponents.version>4.5.13</httpcomponents.version>
-        <okhttp.version>4.9.3</okhttp.version>
+        <httpcore.version>4.4.16</httpcore.version>
+        <httpcomponents.version>4.5.14</httpcomponents.version>
+        <okhttp.version>4.12.0</okhttp.version>
         <jmh.version>1.33</jmh.version>
         <json-path.version>2.9.0</json-path.version>
         <sentinel.version>1.8.6</sentinel.version>
@@ -152,7 +150,7 @@
             <dependency>
                 <groupId>com.fasterxml.jackson.core</groupId>
                 <artifactId>jackson-databind</artifactId>
-                <version>${jackson-databind.version}</version>
+                <version>${jackson.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.fasterxml.jackson.datatype</groupId>
@@ -390,6 +388,9 @@
                                             <exclude>META-INF/*.SF</exclude>
                                             <exclude>META-INF/*.DSA</exclude>
                                             <exclude>META-INF/*.RSA</exclude>
+                                            <!-- 多版本类(guava、jackson 等)运行时用不到，且会让 JDK8 下的 shade 失败 -->
+                                            <exclude>META-INF/versions/**</exclude>
+                                            <exclude>module-info.class</exclude>
                                             <exclude>mozilla/*</exclude>
                                             <exclude>rebel.xml</exclude>
                                         </excludes>

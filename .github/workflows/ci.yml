@@ -34,3 +34,7 @@ jobs:
 
       - name: Test
         run: mvn -B -pl yop-java-sdk-base -am test -Dsurefire.skip=false
+
+      # 5.0.0 兼容回归：本地模拟网关，不访问外网
+      - name: Compat Test
+        run: mvn -B -pl yop-java-sdk-test -am test -Dsurefire.skip=false -Dtest='com.yeepay.yop.sdk.compat.**' -Dsurefire.failIfNoSpecifiedTests=false
