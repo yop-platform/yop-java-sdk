@@ -33,6 +33,8 @@
       "org.apache.http.conn.ConnectTimeoutException", "com.yeepay.shade.org.apache.http.conn.ConnectTimeoutException",
       "org.apache.http.conn.HttpHostConnectException", "com.yeepay.shade.org.apache.http.conn.HttpHostConnectException",
       "java.net.ConnectException:Connection timed out","java.net.ConnectException:连接超时",
+      "java.net.ConnectException:Connection refused",
+      "java.net.SocketTimeoutException:Connect timed out",
       "java.net.ConnectException:Network is unreachable (connect failed)",
       "java.net.SocketException:Network is unreachable (connect failed)",
       "java.net.ConnectException:Network is unreachable",

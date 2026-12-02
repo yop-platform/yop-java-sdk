@@ -190,7 +190,11 @@ public class ClientConfiguration {
             "org.apache.http.conn.ConnectTimeoutException", "com.yeepay.shade.org.apache.http.conn.ConnectTimeoutException",
             "org.apache.http.conn.HttpHostConnectException", "com.yeepay.shade.org.apache.http.conn.HttpHostConnectException",
             "java.net.ConnectException:Connection timed out", "java.net.ConnectException:连接超时",
-            // 网络不可达：JDK8 为「(connect failed)」后缀，JDK13+ 的 NioSocketImpl 抛 SocketException 且无后缀
+            // JDK13+ 的 NioSocketImpl 文案与 JDK8 不同。apache 客户端会包成 HttpHostConnectException/ConnectTimeoutException
+            // 按类型命中，okhttp 直接抛 java.net 异常，必须按新文案再写一条，否则 JDK17+ 下 okhttp 连接失败不会切换域名
+            "java.net.ConnectException:Connection refused",
+            "java.net.SocketTimeoutException:Connect timed out",
+            // 网络不可达：JDK8 为「(connect failed)」后缀，JDK13+ 无后缀
             "java.net.ConnectException:Network is unreachable (connect failed)",
             "java.net.SocketException:Network is unreachable (connect failed)",
             "java.net.ConnectException:Network is unreachable",

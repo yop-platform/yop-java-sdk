@@ -59,6 +59,9 @@ public class RetryExceptionsTest {
         Assert.assertFalse(analyze(new SocketTimeoutException("Read timed out")).isNeedRetry());
         Assert.assertFalse(analyze(new SocketException("Connection reset")).isNeedRetry());
         Assert.assertTrue(analyze(new ConnectException("Connection refused (Connection refused)")).isNeedRetry());
+        // JDK13+ 文案，okhttp 客户端依赖这两条切换域名
+        Assert.assertTrue(analyze(new ConnectException("Connection refused")).isNeedRetry());
+        Assert.assertTrue(analyze(new SocketTimeoutException("Connect timed out")).isNeedRetry());
     }
 
     @Test

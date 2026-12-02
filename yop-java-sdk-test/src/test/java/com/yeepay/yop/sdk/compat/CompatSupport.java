@@ -109,6 +109,10 @@ public final class CompatSupport {
      * 主备两个域名：主域名权重 1、备域名权重 0，主域名熔断后才切到备域名
      */
     public static YopClient client(String primary, String backup) {
+        return client(primary, backup, new ClientConfiguration());
+    }
+
+    public static YopClient client(String primary, String backup, ClientConfiguration configuration) {
         URI primaryUri = URI.create(primary), backupUri = URI.create(backup);
         Map<URI, Integer> weights = new HashMap<>();
         weights.put(primaryUri, 1);
@@ -121,7 +125,7 @@ public final class CompatSupport {
                 .withYosEndpoint(primary)
                 .withPreferredYosEndPoint(Collections.singletonList(primaryUri))
                 .withSandboxEndPoint(primary)
-                .withClientConfiguration(new ClientConfiguration())
+                .withClientConfiguration(configuration)
                 .build();
     }
 
