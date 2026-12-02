@@ -36,10 +36,13 @@ public class LocalGateway implements AutoCloseable {
 
     private final AtomicInteger hits = new AtomicInteger();
 
+    private volatile String lastRequestId;
+
     public LocalGateway() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             hits.incrementAndGet();
+            lastRequestId = exchange.getRequestHeaders().getFirst("x-yop-request-id");
             try {
                 if (delayMillis > 0) {
                     Thread.sleep(delayMillis);
@@ -49,7 +52,7 @@ public class LocalGateway implements AutoCloseable {
             }
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json;charset=UTF-8");
-            exchange.getResponseHeaders().add("x-yop-request-id", requestId);
+            exchange.getResponseHeaders().add("x-yop-request-id", null == requestId ? lastRequestId : requestId);
             exchange.sendResponseHeaders(status, bytes.length == 0 ? -1 : bytes.length);
             if (bytes.length > 0) {
                 try (OutputStream os = exchange.getResponseBody()) {
@@ -74,6 +77,18 @@ public class LocalGateway implements AutoCloseable {
 
     public String serverRoot() {
         return "http://127.0.0.1:" + server.getAddress().getPort() + "/yop-center";
+    }
+
+    /**
+     * 应答头的 x-yop-request-id 默认为固定值；设为 null 时回显请求头里的请求号
+     */
+    public LocalGateway echoRequestId() {
+        this.requestId = null;
+        return this;
+    }
+
+    public String lastRequestId() {
+        return lastRequestId;
     }
 
     public int hits() {

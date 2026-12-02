@@ -4,6 +4,8 @@
  */
 package com.yeepay.yop.sdk.exception;
 
+import static com.yeepay.yop.sdk.constants.ExceptionConstants.SDK_INVOKE_HOST_BLOCKED;
+
 /**
  * title: Yop域名熔断异常<br>
  * description: 该异常会触发当笔切换dns重试<br>
@@ -14,7 +16,7 @@ package com.yeepay.yop.sdk.exception;
  * @version 1.0.0
  * @since 2023/3/27
  */
-public class YopHostBlockException extends YopBlockException {
+public class YopHostBlockException extends YopBlockException implements YopTracedException {
     private static final long serialVersionUID = -1L;
 
     public YopHostBlockException(String message) {
@@ -23,5 +25,20 @@ public class YopHostBlockException extends YopBlockException {
 
     public YopHostBlockException(String message, Throwable cause) {
         super(message, cause);
+    }
+
+    @Override
+    public String getErrorCode() {
+        return SDK_INVOKE_HOST_BLOCKED;
+    }
+
+    /**
+     * 熔断时请求未发出，请求号没有意义
+     *
+     * @return 空字符串
+     */
+    @Override
+    public String getRequestId() {
+        return "";
     }
 }
