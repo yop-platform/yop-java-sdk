@@ -2,16 +2,16 @@
  * Copyright: Copyright (c)2011
  * Company: 易宝支付(YeePay)
  */
-package com.gpt.yop.sdk.encryptor;
+package com.yeepay.yop.sdk.encryptor;
 
-import com.gpt.yop.sdk.auth.signer.process.YopSignProcessorFactory;
-import com.gpt.yop.sdk.encryptor.auth.credentials.provider.MockEncryptorCredentialsProvider;
-import com.gpt.yop.sdk.encryptor.signer.process.MockEncryptorSignProcessor;
-import com.gpt.yop.sdk.security.CertTypeEnum;
-import com.gpt.yop.sdk.service.common.YopClientBuilder;
-import com.gpt.yop.sdk.service.common.YopClientImpl;
-import com.gpt.yop.sdk.service.common.request.YopRequest;
-import com.gpt.yop.sdk.service.common.response.YopResponse;
+import com.yeepay.yop.sdk.auth.signer.process.YopSignProcessorFactory;
+import com.yeepay.yop.sdk.encryptor.auth.credentials.provider.MockEncryptorCredentialsProvider;
+import com.yeepay.yop.sdk.encryptor.signer.process.MockEncryptorSignProcessor;
+import com.yeepay.yop.sdk.security.CertTypeEnum;
+import com.yeepay.yop.sdk.service.common.YopClientBuilder;
+import com.yeepay.yop.sdk.service.common.YopClientImpl;
+import com.yeepay.yop.sdk.service.common.request.YopRequest;
+import com.yeepay.yop.sdk.service.common.response.YopResponse;
 import org.junit.Test;
 
 /**

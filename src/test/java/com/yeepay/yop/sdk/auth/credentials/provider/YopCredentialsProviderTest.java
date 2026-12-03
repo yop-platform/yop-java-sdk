@@ -2,10 +2,12 @@
  * Copyright: Copyright (c)2011
  * Company: 易宝支付(YeePay)
  */
-package com.gpt.yop.sdk.auth.credentials.provider;
+package com.yeepay.yop.sdk.auth.credentials.provider;
 
-import com.gpt.yop.sdk.auth.credentials.YopCredentials;
-import com.gpt.yop.sdk.auth.credentials.YopPKICredentials;
+import com.yeepay.yop.sdk.auth.credentials.YopCredentials;
+import com.yeepay.yop.sdk.auth.credentials.YopPKICredentials;
+import com.yeepay.yop.sdk.auth.credentials.provider.YopCredentialsProvider;
+import com.yeepay.yop.sdk.auth.credentials.provider.YopCredentialsProviderRegistry;
 import org.junit.Test;
 
 /**

@@ -2,18 +2,18 @@
  * Copyright: Copyright (c)2011
  * Company: 易宝支付(YeePay)
  */
-package com.gpt.yop.sdk.encryptor.auth.credentials.provider;
+package com.yeepay.yop.sdk.encryptor.auth.credentials.provider;
 
-import com.gpt.yop.sdk.auth.credentials.YopCredentials;
-import com.gpt.yop.sdk.auth.credentials.provider.YopCredentialsProvider;
-import com.gpt.yop.sdk.config.YopAppConfig;
-import com.gpt.yop.sdk.config.provider.YopSdkConfigProviderRegistry;
-import com.gpt.yop.sdk.config.provider.file.YopCertConfig;
-import com.gpt.yop.sdk.config.provider.file.YopFileSdkConfig;
-import com.gpt.yop.sdk.config.provider.file.YopFileSdkConfigProvider;
-import com.gpt.yop.sdk.encryptor.auth.credentials.MockEncryptorCredentials;
-import com.gpt.yop.sdk.encryptor.auth.credentials.MockEncryptorCredentialsItem;
-import com.gpt.yop.sdk.security.CertTypeEnum;
+import com.yeepay.yop.sdk.auth.credentials.YopCredentials;
+import com.yeepay.yop.sdk.auth.credentials.provider.YopCredentialsProvider;
+import com.yeepay.yop.sdk.config.YopAppConfig;
+import com.yeepay.yop.sdk.config.provider.YopSdkConfigProviderRegistry;
+import com.yeepay.yop.sdk.config.provider.file.YopCertConfig;
+import com.yeepay.yop.sdk.config.provider.file.YopFileSdkConfig;
+import com.yeepay.yop.sdk.config.provider.file.YopFileSdkConfigProvider;
+import com.yeepay.yop.sdk.encryptor.auth.credentials.MockEncryptorCredentials;
+import com.yeepay.yop.sdk.encryptor.auth.credentials.MockEncryptorCredentialsItem;
+import com.yeepay.yop.sdk.security.CertTypeEnum;
 import org.apache.commons.collections4.CollectionUtils;
 
 import java.util.ArrayList;

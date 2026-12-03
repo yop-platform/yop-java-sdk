@@ -1,7 +1,9 @@
-package com.gpt.yop.sdk.security.rsa;
+package com.yeepay.yop.sdk.security.rsa;
 
-import com.gpt.yop.sdk.YopConstants;
-import com.gpt.yop.sdk.utils.Encodes;
+import com.yeepay.yop.sdk.YopConstants;
+import com.yeepay.yop.sdk.security.rsa.RSA2048;
+import com.yeepay.yop.sdk.security.rsa.RSAKeyUtils;
+import com.yeepay.yop.sdk.utils.Encodes;
 import org.junit.Test;
 
 import java.security.PublicKey;

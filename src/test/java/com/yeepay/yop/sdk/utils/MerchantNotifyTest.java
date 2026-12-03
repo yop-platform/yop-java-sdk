@@ -2,10 +2,12 @@
  * Copyright: Copyright (c)2011
  * Company: 易宝支付(YeePay)
  */
-package com.gpt.yop.sdk.utils;
+package com.yeepay.yop.sdk.utils;
 
-import com.gpt.yop.sdk.security.DigitalEnvelopeUtils;
-import com.gpt.yop.sdk.security.rsa.RSAKeyUtils;
+import com.yeepay.yop.sdk.security.DigitalEnvelopeUtils;
+import com.yeepay.yop.sdk.security.rsa.RSAKeyUtils;
+import com.yeepay.yop.sdk.utils.Encodes;
+import com.yeepay.yop.sdk.utils.Sm4Utils;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.Test;
 

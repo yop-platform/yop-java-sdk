@@ -2,14 +2,14 @@
  * Copyright: Copyright (c)2011
  * Company: 易宝支付(YeePay)
  */
-package com.gpt.yop.sdk.service.common;
+package com.yeepay.yop.sdk.service.common;
 
-import com.gpt.yop.sdk.config.provider.YopSdkConfigProviderRegistry;
-import com.gpt.yop.sdk.config.provider.file.YopCertConfig;
-import com.gpt.yop.sdk.config.provider.file.YopFileSdkConfig;
-import com.gpt.yop.sdk.config.provider.file.YopFileSdkConfigProvider;
-import com.gpt.yop.sdk.config.provider.file.support.YopCertConfigUtils;
-import com.gpt.yop.sdk.security.rsa.RSAKeyUtils;
+import com.yeepay.yop.sdk.config.provider.YopSdkConfigProviderRegistry;
+import com.yeepay.yop.sdk.config.provider.file.YopCertConfig;
+import com.yeepay.yop.sdk.config.provider.file.YopFileSdkConfig;
+import com.yeepay.yop.sdk.config.provider.file.YopFileSdkConfigProvider;
+import com.yeepay.yop.sdk.config.provider.file.support.YopCertConfigUtils;
+import com.yeepay.yop.sdk.security.rsa.RSAKeyUtils;
 import org.junit.Assert;
 import org.junit.Test;
 

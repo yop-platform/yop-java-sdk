@@ -3,9 +3,9 @@
  * Company: 易宝支付(YeePay)
  */
 
-package com.gpt.yop.sdk.service.common;
+package com.yeepay.yop.sdk.service.common;
 
-import com.gpt.yop.sdk.utils.Encodes;
+import com.yeepay.yop.sdk.utils.Encodes;
 import org.bouncycastle.jcajce.provider.asymmetric.ec.BCECPrivateKey;
 import org.bouncycastle.jcajce.spec.OpenSSHPrivateKeySpec;
 import org.bouncycastle.jce.ECNamedCurveTable;

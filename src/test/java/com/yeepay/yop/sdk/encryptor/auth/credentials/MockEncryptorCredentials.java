@@ -2,9 +2,9 @@
  * Copyright: Copyright (c)2011
  * Company: 易宝支付(YeePay)
  */
-package com.gpt.yop.sdk.encryptor.auth.credentials;
+package com.yeepay.yop.sdk.encryptor.auth.credentials;
 
-import com.gpt.yop.sdk.auth.credentials.YopCredentials;
+import com.yeepay.yop.sdk.auth.credentials.YopCredentials;
 
 /**
  * title: <br>
