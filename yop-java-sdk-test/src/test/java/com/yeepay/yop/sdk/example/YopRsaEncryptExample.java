@@ -6,29 +6,29 @@ package com.yeepay.yop.sdk.example;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.node.TextNode;
 import org.apache.http.Header;
 import org.apache.http.HttpEntity;
 import org.apache.http.HttpResponse;
-import org.apache.http.NameValuePair;
 import org.apache.http.client.config.RequestConfig;
-import org.apache.http.client.entity.UrlEncodedFormEntity;
+import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.client.methods.HttpRequestBase;
 import org.apache.http.client.methods.HttpUriRequest;
+import org.apache.http.entity.ByteArrayEntity;
 import org.apache.http.entity.ContentType;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.entity.mime.HttpMultipartMode;
 import org.apache.http.entity.mime.MultipartEntityBuilder;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
-import org.apache.http.message.BasicNameValuePair;
 import org.apache.http.util.EntityUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,6 +40,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.io.*;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.*;
 import java.security.spec.InvalidKeySpecException;
@@ -49,14 +50,20 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 /**
- * title: rsa 加密示例<br>
- * description: 描述<br>
+ * title: RSA 加密示例（不依赖 yop-java-sdk，可整类复制使用）<br>
+ * description: 覆盖 GET form、POST form、POST json、文件上传、文件下载、敏感字段加密、响应验签、响应解密<br>
+ * <p>
+ * 协议：yop-auth-v3（YOP-RSA2048-SHA256），与 yop-java-sdk 中 YopPKISigner、RequestEncryptor、
+ * YopSignatureCheckAnalyzer、YopContentDecryptAnalyzer 的实现保持一致。
+ * <p>
+ * 该类只依赖以下三方包（复制本类时引入即可）：
+ * 1. org.apache.httpcomponents:httpclient，版本4.5.13以上（会传递引入 httpcore、commons-logging）
+ * 2. org.apache.httpcomponents:httpmime，版本4.5.13以上（文件上传）
+ * 3. com.fasterxml.jackson.core:jackson-databind，版本2.13.2以上
+ * 4. org.slf4j:slf4j-api，版本1.7以上
+ * <p>
  * Copyright: Copyright (c)2014<br>
  * Company: 易宝支付(YeePay)<br>
- * 该工具类三方依赖说明
- * 1. org.apache.httpcomponents:httpclient，版本4.5.13以上
- * 2. com.fasterxml.jackson.core:jackson-databind，版本2.13.2以上
- *
  *
  * @author wdc
  * @version 1.0.0
@@ -97,18 +104,24 @@ public class YopRsaEncryptExample {
         OBJECT_MAPPER.setNodeFactory(JsonNodeFactory.withExactBigDecimals(true));
     }
 
-    private static final String APP_KEY = "sandbox_rsa_10080041523";
-    private static final String ISV_PRIVATE_KEY = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDChomOdGrRa/D889B9ARtsLb/9zVJxq7VPV9yTu6ZjbhtpwS8Qep/95W7pWcK9yvNH5pWPpYZYwRB55z2Z/9SVqn+2sVU18JCxsgw7o35FUg9Qu9eiZeRpCiV8fbjhI9ZJpDh4v48MKcYBRM0LBZSQjA67xh4K90PYxI7UAgnMWW25Ny37oYxmH8ZoihemWvaRPFx4k4c9knBL5aPEspwIQjfDztOcOoRMkhZo5hUuI/GsKlw0REZ5lUdGKzgQ5ec4ZBe4ijFTsEjSvHcLaJbVnw9PdQ7a80Gw0Cf3qwS6dOR9LgsPLoUsKf9XRu0X6csS5uqu4e4I8lJm+WNZb+l3AgMBAAECggEAFeSOCwjXfsiptND8mB0C85VgjsAddRVF+281hYZF2dnqCZMdk2Vhp/G686tPq2Gcfhfu9t2Xta8g22oRjklIfoGpDFbVSBP84kAvd+9/cMN6ssjj928v75HIme63sIBX3S43fCt+/iJIxRrJAuJhZTVGG+RWZus2Pmlnc704/L+qP93XOVwFk/hKXhy7/Aa2S7KjVr5SpEDNUJ94W8WEpFgfccCrlkbuLAWG9nJF1gAoi0w6AJfEsTWpnNjpdHfFDtcT9UdULgJuz9yhzZya+mYbcjmLATqFihXJWsw4AKPnjOyMRPZP3EdtmOdiRddRnj82dsN5pjz651xFk5EuvQKBgQDWScg70XXwXgm527Kytra81VHW/WKcOw1w37GUiLJG4324fJeupXJ2zt4bmILrLhPTJkDNxE/1roX7GR1tn523H9s29b9Dqwfr38MSjfvJ5yPlaXrOLzDD7myDhZHTqvqgV1/id0IJZ3BeXTVEwd8yjfwEuZHW5s8TilOLoIcXswKBgQDoY/WTLfNleJLHFG4iIDbYBdK7zx105WVOmZF893sEP/4XPVq4RakSZG3CpVpYH5bsXyPTjwUoCoLLXmJzSJFLISemkn4Ot8xJRWPgZoDqm1Fi72O6VgNJlu9lX2ZcMKH4pAXqe7WMBSrxZqXL52gZsyv5YM+uBkY29DtHp7zFLQKBgDn1juEPEHVJGhxZHgZUgSymDhK2SjuzhTkoZ+Gi74VY9qI1oNkuCr2zykNwhsiRl+8eg5ykInRzFe4KpvkFmST0ytgcs/Tbh7L2vM6B9L5xdDYSx5KJFQmJrXQNZpn3vv4rY9XfJ89fWPdNAqFsRrBn0uh8QMP9fbjtSxeS/bcdAoGBAJTJqymYegW1tQQRaJIg3fxhfhMRAGMfnEU+vY+tQ+3sqtpmRfdFYoKMGlpNVBKn5xFfuKhzIXIJiMR8obv98kiP6bsUf/EcbIddDh1Wg6Ox3eHiM4/SEjjDknLtKbRMzudK3R7MJeiIRn5Yoj5y4ovR043PFijti3cT2ACAvLPhAoGAX5zTGz4M/JuqF5TWLKARGAZ9HiYoTLtJs5l/yTkKR4NO/E79TsBlUfDBhVYb+A3ChN6P8JX3cSwUplSiUo12eqG9/DPUSmeRrhTXlbul7metzaEVl1fQhaOIHflxkvg+FZIIt+NHyi6oGmDPXYfwUU3QqifMP5mF+v7IjTcPyD4=";
-    private static final String YOP_PUBLIC_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4g7dPL+CBeuzFmARI2GFjZpKODUROaMG+E6wdNfv5lhPqC3jjTIeljWU8AiruZLGRhl92QWcTjb3XonjaV6k9rf9adQtyv2FLS7bl2Vz2WgjJ0FJ5/qMaoXaT+oAgWFk2GypyvoIZsscsGpUStm6BxpWZpbPrGJR0N95un/130cQI9VCmfvgkkCaXt7TU1BbiYzkc8MDpLScGm/GUCB2wB5PclvOxvf5BR/zNVYywTEFmw2Jo0hIPPSWB5Yyf2mx950Fx8da56co/FxLdMwkDOO51Qg3fbaExQDVzTm8Odi++wVJEP1y34tlmpwFUVbAKIEbyyELmi/2S6GG0j9vNwIDAQAB";
+    // TODO 替换为商户自己的应用标识
+    private static final String APP_KEY = "替换为你的appKey";
+    // TODO 替换为商户RSA私钥(PKCS8格式，Base64编码)，请妥善保管，切勿提交到代码仓库
+    private static final String ISV_PRIVATE_KEY = "替换为商户RSA私钥";
+    // TODO 替换为易宝平台RSA公钥(X509格式，Base64编码)，沙箱与生产不同，可从易宝开放平台下载平台证书后提取
+    private static final String YOP_PUBLIC_KEY = "替换为易宝平台RSA公钥";
 
     private static final String SERVER_ROOT = "https://sandbox.yeepay.com/yop-center";
     private static final String SLASH = "/";
     private static final String UNDER_LINE = "_";
     private static final String SEMICOLON = ";";
     private static final String EMPTY = "";
+    private static final String DOLLAR = "$";
 
+    private static final String AES = "AES";
     private static final String AES_ENCRYPT_ALG = "AES/ECB/PKCS5Padding";
     private static final String RSA_ENCRYPT_ALG = "RSA/ECB/PKCS1Padding";
+    private static final String YOP_ENCRYPT_PROTOCOL = "yop-encrypt-v1";
     private static final String STREAM = "stream";
     private static final String DEFAULT_ENCODING = "UTF-8";
     private static final String DEFAULT_YOP_PROTOCOL_VERSION = "yop-auth-v3";
@@ -116,6 +129,8 @@ public class YopRsaEncryptExample {
     private static final String RSA = "RSA";
     private static final String DEFAULT_DIGEST_ALG = "SHA-256";
     private static final String DEFAULT_SIGN_ALG = "SHA256withRSA";
+    private static final String SIGNATURE_DIGEST_SUFFIX = "SHA256";
+    private static final int DEFAULT_EXPIRATION_IN_SECONDS = 1800;
 
     private static final String YOP_SDK_VERSION = "x-yop-sdk-version";
     private static final String YOP_SDK_LANGS = "x-yop-sdk-langs";
@@ -127,8 +142,21 @@ public class YopRsaEncryptExample {
     private static final String AUTHORIZATION = "Authorization";
     private static final String CONTENT_DISPOSITION = "Content-Disposition";
     private static final String CONTENT_TYPE = "Content-Type";
+    private static final String CONTENT_LENGTH = "content-length";
+
+    /**
+     * 参与签名的请求头(请求中存在才签)，与 SDK YopPKISigner 一致
+     */
+    private static final Set<String> HEADERS_TO_SIGN = new HashSet<>(Arrays.asList(
+            "content-length", "content-type", "content-md5",
+            "x-yop-request-id", "x-yop-date", "x-yop-appkey",
+            "x-yop-content-sha256", "x-yop-hash-crc64ecma", "x-yop-content-sm3", "x-yop-encrypt"));
 
     public static void main(String[] args) throws Exception {
+        if (APP_KEY.startsWith("替换为") || ISV_PRIVATE_KEY.startsWith("替换为") || YOP_PUBLIC_KEY.startsWith("替换为")) {
+            LOGGER.warn("请先替换 APP_KEY、ISV_PRIVATE_KEY、YOP_PUBLIC_KEY 再运行示例");
+            return;
+        }
         // get请求，form参数，返回json
         getFormExample();
 
@@ -148,153 +176,122 @@ public class YopRsaEncryptExample {
     /**
      * HTTP GET 请求
      *
-     * @param serverRoot 请求端点地址
-     * @param apiUri 请求接口地址
-     * @param params 查询参数Map
-     * @param encryptParams 指定待加密参数名
-     * @param yopPublicKey 平台公钥
+     * @param serverRoot    请求端点地址
+     * @param apiUri        请求接口地址
+     * @param params        查询参数Map
+     * @param encryptParams 指定待加密参数名，为null时不加密(请求、响应均不加密)
+     * @param appKey        应用标识
+     * @param yopPublicKey  平台公钥
      * @param isvPrivateKey 商户私钥
      * @return ApiResponse
-     * @throws Exception
      */
     public static ApiResponse get(String serverRoot,
                                   String apiUri,
                                   Map<String, Object> params,
                                   Set<String> encryptParams,
+                                  String appKey,
                                   String yopPublicKey,
                                   String isvPrivateKey) throws Exception {
-        // 请求类型，具体查看枚举注释
-        YopRequestType requestType = YopRequestType.WEB;
-
-        // 请求方法
-        YopRequestMethod httpMethod = YopRequestMethod.GET;
-
-        // 请求内容类型
-        YopRequestContentType contentType = YopRequestContentType.FORM_URL_ENCODE;
-
-        // GET 请求不支持http-body参数，留空即可
-        Map<String, Object> bodyParams = null;
-
-        return request(serverRoot, requestType, httpMethod, apiUri, contentType, params, bodyParams,
-                encryptParams, yopPublicKey, isvPrivateKey);
+        // GET 请求不支持http-body参数，参数都放在query中
+        return request(serverRoot, YopRequestType.WEB, YopRequestMethod.GET, apiUri,
+                YopRequestContentType.FORM_URL_ENCODE, params, null,
+                encryptParams, appKey, yopPublicKey, isvPrivateKey);
     }
 
     /**
      * HTTP POST 请求
      *
-     * @param serverRoot 请求端点地址
-     * @param apiUri 请求接口地址
-     * @param params 业务参数Map
-     * @param contentType 内容类型(form/json)
-     * @param encryptParams 指定待加密参数名
-     * @param yopPublicKey 平台公钥
+     * @param serverRoot    请求端点地址
+     * @param apiUri        请求接口地址
+     * @param contentType   内容类型(form/json)
+     * @param params        业务参数Map
+     * @param encryptParams 指定待加密参数名，为null时不加密；json请求时整体加密请求体
+     * @param appKey        应用标识
+     * @param yopPublicKey  平台公钥
      * @param isvPrivateKey 商户私钥
      * @return ApiResponse
-     * @throws Exception
      */
     public static ApiResponse post(String serverRoot,
-                                  String apiUri, YopRequestContentType contentType,
-                                  Map<String, Object> params,
-                                  Set<String> encryptParams,
-                                  String yopPublicKey,
-                                  String isvPrivateKey) throws Exception {
+                                   String apiUri, YopRequestContentType contentType,
+                                   Map<String, Object> params,
+                                   Set<String> encryptParams,
+                                   String appKey,
+                                   String yopPublicKey,
+                                   String isvPrivateKey) throws Exception {
         if (null == params || params.isEmpty()) {
             throw new IllegalArgumentException("biz params must not be null or empty");
         }
 
-        // 纠正内容类型，具体查看枚举注释
+        // 含文件参数时，纠正为文件上传
         for (Object value : params.values()) {
             if (isFileParam(value)) {
-                return upload(serverRoot, apiUri, params, encryptParams, yopPublicKey, isvPrivateKey);
+                return upload(serverRoot, apiUri, params, encryptParams, appKey, yopPublicKey, isvPrivateKey);
             }
         }
 
-        // 请求类型
-        YopRequestType requestType = YopRequestType.WEB;
-
-        // 请求方法
-        YopRequestMethod httpMethod = YopRequestMethod.POST;
-
-        // http-body参数，留空即可
-        Map<String, Object> bodyParams = params;
-
-        return request(serverRoot, requestType, httpMethod, apiUri, contentType, null, bodyParams,
-                encryptParams, yopPublicKey, isvPrivateKey);
+        return request(serverRoot, YopRequestType.WEB, YopRequestMethod.POST, apiUri, contentType, null, params,
+                encryptParams, appKey, yopPublicKey, isvPrivateKey);
     }
 
     /**
-     * HTTP POST 请求
+     * HTTP POST 文件上传(multipart/form-data)
      *
-     * @param serverRoot 请求端点地址
-     * @param apiUri 请求接口地址
-     * @param params 业务参数Map
-     * @param encryptParams 指定待加密参数名
-     * @param yopPublicKey 平台公钥
+     * @param serverRoot    请求端点地址
+     * @param apiUri        请求接口地址
+     * @param params        业务参数Map(文件参数支持 File、InputStream、FileParam)
+     * @param encryptParams 指定待加密参数名，为null时不加密(文件参数也可加密)
+     * @param appKey        应用标识
+     * @param yopPublicKey  平台公钥
      * @param isvPrivateKey 商户私钥
      * @return ApiResponse
-     * @throws Exception
      */
     public static ApiResponse upload(String serverRoot,
-                                  String apiUri,
-                                  Map<String, Object> params,
-                                  Set<String> encryptParams,
-                                  String yopPublicKey,
-                                  String isvPrivateKey) throws Exception {
+                                     String apiUri,
+                                     Map<String, Object> params,
+                                     Set<String> encryptParams,
+                                     String appKey,
+                                     String yopPublicKey,
+                                     String isvPrivateKey) throws Exception {
         if (null == params || params.isEmpty()) {
             throw new IllegalArgumentException("biz params must not be null or empty");
         }
-
-        YopRequestContentType contentType = YopRequestContentType.MULTIPART_FORM;
-
-        // 请求类型
-        YopRequestType requestType = YopRequestType.WEB;
-
-        // 请求方法
-        YopRequestMethod httpMethod = YopRequestMethod.POST;
-
-        // http-body参数，留空即可
-        Map<String, Object> bodyParams = params;
-
-        return request(serverRoot, requestType, httpMethod, apiUri, contentType, null, bodyParams,
-                encryptParams, yopPublicKey, isvPrivateKey);
+        return request(serverRoot, YopRequestType.MULTI_FILE_UPLOAD, YopRequestMethod.POST, apiUri,
+                YopRequestContentType.MULTIPART_FORM, null, params,
+                encryptParams, appKey, yopPublicKey, isvPrivateKey);
     }
 
     /**
      * HTTP 文件下载 请求
      *
-     * @param serverRoot 请求端点地址
-     * @param apiUri 请求接口地址
-     * @param httpMethod 请求方法
-     * @param contentType 内容类型
-     * @param params 参数Map
-     * @param encryptParams 指定待加密参数名
-     * @param yopPublicKey 平台公钥
+     * @param serverRoot    请求端点地址
+     * @param apiUri        请求接口地址
+     * @param httpMethod    请求方法
+     * @param contentType   内容类型
+     * @param params        参数Map
+     * @param encryptParams 指定待加密参数名，为null时不加密
+     * @param appKey        应用标识
+     * @param yopPublicKey  平台公钥
      * @param isvPrivateKey 商户私钥
-     * @return
-     * @throws Exception
+     * @return ApiResponse，result 为下载到本地的临时文件
      */
     public static ApiResponse download(String serverRoot,
-                                  String apiUri,
-                                  YopRequestMethod httpMethod,
-                                  YopRequestContentType contentType,
-                                  Map<String, Object> params,
-                                  Set<String> encryptParams,
-                                  String yopPublicKey,
-                                  String isvPrivateKey) throws Exception {
-        // 请求类型，具体查看枚举注释
-        YopRequestType requestType = YopRequestType.FILE_DOWNLOAD;
-
-        // 请求不支持http-body参数，留空即可
+                                       String apiUri,
+                                       YopRequestMethod httpMethod,
+                                       YopRequestContentType contentType,
+                                       Map<String, Object> params,
+                                       Set<String> encryptParams,
+                                       String appKey,
+                                       String yopPublicKey,
+                                       String isvPrivateKey) throws Exception {
         Map<String, Object> queryParams = null, bodyParams = null;
-
         if (YopRequestMethod.GET == httpMethod) {
             queryParams = params;
         } else {
             bodyParams = params;
         }
 
-        return request(serverRoot, requestType, httpMethod, apiUri, contentType, queryParams, bodyParams,
-                encryptParams, yopPublicKey, isvPrivateKey);
+        return request(serverRoot, YopRequestType.FILE_DOWNLOAD, httpMethod, apiUri, contentType, queryParams, bodyParams,
+                encryptParams, appKey, yopPublicKey, isvPrivateKey);
     }
 
     private static void downloadExample() throws Exception {
@@ -314,14 +311,14 @@ public class YopRsaEncryptExample {
         // TODO 根据接口需要选择示例1或示例2，如果不涉及敏数据，建议走示例1
         // 示例1、参数不加密
         ApiResponse apiResponse1 = download(SERVER_ROOT, apiUri, httpMethod, contentType,
-                params, null, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
+                params, null, APP_KEY, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
         LOGGER.info("apiResponse:{}", apiResponse1);
 
-        // 示例2、参数加密，填充敏感字段名
+        // 示例2、参数加密，填充敏感字段名，下载的文件流会被加密返回，示例中已自动解密
         Set<String> encryptParams = new HashSet<>();
         encryptParams.add("strParam");
         ApiResponse apiResponse2 = download(SERVER_ROOT, apiUri, httpMethod, contentType,
-                params, encryptParams, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
+                params, encryptParams, APP_KEY, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
         LOGGER.info("apiResponse:{}", apiResponse2);
     }
 
@@ -335,13 +332,13 @@ public class YopRsaEncryptExample {
 
         // TODO 根据接口需要选择示例1或示例2，如果不涉及敏数据，建议走示例1
         // 示例1、参数不加密
-        ApiResponse apiResponse1 = get(SERVER_ROOT, apiUri, params, null, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
+        ApiResponse apiResponse1 = get(SERVER_ROOT, apiUri, params, null, APP_KEY, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
         LOGGER.info("apiResponse:{}", apiResponse1);
 
         // 示例2、参数加密，填充敏感字段名
         Set<String> encryptParams = new HashSet<>();
         encryptParams.add("errorCode");
-        ApiResponse apiResponse2 = get(SERVER_ROOT, apiUri, params, encryptParams, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
+        ApiResponse apiResponse2 = get(SERVER_ROOT, apiUri, params, encryptParams, APP_KEY, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
         LOGGER.info("apiResponse:{}", apiResponse2);
     }
 
@@ -362,14 +359,14 @@ public class YopRsaEncryptExample {
         // TODO 根据接口需要选择示例1或示例2，如果不涉及敏数据，建议走示例1
         // 示例1、参数不加密
         ApiResponse apiResponse1 = post(SERVER_ROOT, apiUri, contentType,
-                params, null, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
+                params, null, APP_KEY, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
         LOGGER.info("apiResponse:{}", apiResponse1);
 
         // 示例2、参数加密，填充敏感字段名
         Set<String> encryptParams = new HashSet<>();
         encryptParams.add("smsCode");
         ApiResponse apiResponse2 = post(SERVER_ROOT, apiUri, contentType,
-                params, encryptParams, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
+                params, encryptParams, APP_KEY, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
         LOGGER.info("apiResponse:{}", apiResponse2);
     }
 
@@ -380,19 +377,22 @@ public class YopRsaEncryptExample {
         // POST 请求http-body参数
         Map<String, Object> params = new HashMap<>();
         params.put("clientId", APP_KEY);
-        params.put("merQual", new FileParam(new URL("https://open.yeepay.com/apis/docs/apis/common/ALL.json").openStream(), "abc.json"));
+        // 注意：以下分别展示了远程文件、本地文件两种示例，请根据情况选择其一
+        params.put("merQual", new FileParam(new URL("https://open.yeepay.com/apis/docs/apis/common/ALL.json"), "abc.json"));
+//        params.put("merQual", new File("/tmp/abc.json"));
 
         // TODO 根据接口需要选择示例1或示例2，如果不涉及敏数据，建议走示例1
         // 示例1、参数不加密
         ApiResponse apiResponse1 = upload(SERVER_ROOT, apiUri,
-                params, null, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
+                params, null, APP_KEY, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
         LOGGER.info("apiResponse:{}", apiResponse1);
 
-        // 示例2、参数加密，填充敏感字段名
+        // 示例2、参数加密，填充敏感字段名（文件参数名也可以放进来，文件流会被加密上传）
+//        params.put("merQual", new FileParam(new URL("https://open.yeepay.com/apis/docs/apis/common/ALL.json"), "abc.json"));
 //        Set<String> encryptParams = new HashSet<>();
 //        encryptParams.add("clientId");
 //        ApiResponse apiResponse2 = upload(SERVER_ROOT, apiUri,
-//                params, encryptParams, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
+//                params, encryptParams, APP_KEY, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
 //        LOGGER.info("apiResponse:{}", apiResponse2);
     }
 
@@ -406,221 +406,274 @@ public class YopRsaEncryptExample {
         // POST-json请求支持http-body参数，此处为嵌套复杂对象示例
         Map<String, Object> params = new HashMap<>();
         Map<String, Object> arg0 = new HashMap<>();
-        arg0.put("string","hello world");
+        arg0.put("string", "hello world");
         arg0.put("array", Arrays.asList("test"));
         params.put("arg0", arg0);
         Map<String, Object> arg1 = new HashMap<>();
-        arg1.put("appId","app_1111111111");
-        arg1.put("customerNo","333333333");
+        arg1.put("appId", "app_1111111111");
+        arg1.put("customerNo", "333333333");
         params.put("arg1", arg1);
 
         // TODO 根据接口需要选择示例1或示例2，如果不涉及敏数据，建议走示例1
         // 示例1、参数不加密
         ApiResponse apiResponse1 = post(SERVER_ROOT, apiUri, contentType,
-                params, null, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
+                params, null, APP_KEY, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
         LOGGER.info("apiResponse:{}", apiResponse1);
 
-        // 示例2、参数加密，填充敏感字段名，json方式时，直接加密整个请求体即可
+        // 示例2、参数加密，json方式时，直接加密整个请求体即可
         Set<String> encryptParams = new HashSet<>();
-        encryptParams.add("$");// $代表整体加密(所有参数均加密)
+        encryptParams.add(DOLLAR);// $代表整体加密(所有参数均加密)
         ApiResponse apiResponse2 = post(SERVER_ROOT, apiUri, contentType,
-                params, encryptParams, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
+                params, encryptParams, APP_KEY, YOP_PUBLIC_KEY, ISV_PRIVATE_KEY);
         LOGGER.info("apiResponse:{}", apiResponse2);
     }
 
     /**
      * 请求响应处理
      *
-     * @param serverRoot 请求端点地址
-     * @param requestType 请求类型
-     * @param httpMethod 请求方法
-     * @param apiUri 请求接口地址
-     * @param contentType 请求内容类型
-     * @param queryParams http-query参数
-     * @param bodyParams http-body参数
-     * @param encryptParams 待加密参数名
-     * @param yopPublicKey 平台公钥
+     * @param serverRoot    请求端点地址
+     * @param requestType   请求类型
+     * @param httpMethod    请求方法
+     * @param apiUri        请求接口地址
+     * @param contentType   请求内容类型
+     * @param queryParams   http-query参数
+     * @param bodyParams    http-body参数
+     * @param encryptParams 待加密参数名，为null时不加密
+     * @param appKey        应用标识
+     * @param yopPublicKey  平台公钥
      * @param isvPrivateKey 商户私钥
-     * @return
-     * @throws Exception
+     * @return ApiResponse
      */
     public static ApiResponse request(String serverRoot,
                                       YopRequestType requestType, YopRequestMethod httpMethod, String apiUri,
                                       YopRequestContentType contentType, Map<String, Object> queryParams,
                                       Map<String, Object> bodyParams, Set<String> encryptParams,
-                                      String yopPublicKey, String isvPrivateKey) throws Exception {
-        // header 不加密
-        Set<String> encryptHeaders = Collections.EMPTY_SET;
+                                      String appKey, String yopPublicKey, String isvPrivateKey) throws Exception {
+        // 会话密钥，需要加密时每笔请求随机生成
+        String encryptKey = null != encryptParams ? encodeBase64(generateRandomKey()) : null;
 
+        // 参数加密、计算摘要、签名
+        SignedRequest signedRequest = signRequest(httpMethod, apiUri, contentType, queryParams, bodyParams,
+                encryptParams, encryptKey, appKey, yopPublicKey, isvPrivateKey,
+                UUID.randomUUID().toString(), new Date());
+
+        // 构建http请求
+        HttpUriRequest httpUriRequest = buildHttpRequest(serverRoot + apiUri, signedRequest);
+
+        // 发送http请求，并处理API响应
+        CloseableHttpResponse response = httpClient.execute(httpUriRequest);
+        try {
+            return handleResponse(requestType, response, yopPublicKey, isvPrivateKey, encryptKey);
+        } finally {
+            closeQuietly(response);
+        }
+    }
+
+    /**
+     * 已签名的请求
+     */
+    static class SignedRequest {
+        YopRequestMethod httpMethod;
+        YopRequestContentType contentType;
+        // 处理后(已加密)的query参数
+        Map<String, Object> queryParams;
+        // 处理后(已加密)的body参数，json请求时为json字符串，否则为Map
+        Object bodyParams;
+        // 待发送的请求头(含签名头)
+        Map<String, String> headers;
+        // 规范请求串，排查验签问题时可打印
+        String canonicalRequest;
+    }
+
+    /**
+     * 参数加密、计算摘要、签名
+     *
+     * @param encryptKey 会话密钥(AES，Base64)，为null时不加密
+     * @param requestId  请求号
+     * @param timestamp  签名时间
+     */
+    static SignedRequest signRequest(YopRequestMethod httpMethod, String apiUri, YopRequestContentType contentType,
+                                     Map<String, Object> queryParams, Map<String, Object> bodyParams,
+                                     Set<String> encryptParams, String encryptKey,
+                                     String appKey, String yopPublicKey, String isvPrivateKey,
+                                     String requestId, Date timestamp) throws Exception {
         // 非法参数过滤
         queryParams = autoFixParams(queryParams);
         bodyParams = autoFixParams(bodyParams);
 
-
         // 敏感业务参数加密
-        String encryptKey = null;
-        Map<String, Object> handledQueryParams = queryParams;
-        Object handledBodyParams = contentType == YopRequestContentType.JSON ? toJsonString(bodyParams) : bodyParams;
-        Set<String> handledEncryptParams = new HashSet<>();
-        if (encryptParams != null) {
-            encryptKey = encodeBase64(generateRandomKey());
-            handledQueryParams = new HashMap<>();
-            for (String key : queryParams.keySet()) {
-                if (encryptParams.contains(key)) {
-                    handledQueryParams.put(key, encryptParam(encryptKey, queryParams.get(key).toString()));
-                    handledEncryptParams.add(key);
-                } else {
-                    handledQueryParams.put(key, queryParams.get(key));
-                }
+        boolean encrypt = null != encryptKey;
+        Set<String> toEncrypt = encrypt && null != encryptParams ? encryptParams : Collections.<String>emptySet();
+        Set<String> handledEncryptParams = new LinkedHashSet<>();
+        Map<String, Object> handledQueryParams = encryptParams(queryParams, toEncrypt, encryptKey, handledEncryptParams);
+        Object handledBodyParams;
+        if (contentType == YopRequestContentType.JSON) {
+            String json = toJsonString(bodyParams);
+            if (encrypt) {
+                // json请求，整体加密，请求体为密文的json字符串
+                json = toJsonString(encryptParam(encryptKey, json));
+                handledEncryptParams.add(DOLLAR);
             }
-            // json请求，整体加密
-            if (contentType == YopRequestContentType.JSON) {
-                handledBodyParams = toJsonString(encryptParam(encryptKey, (String) handledBodyParams));
-                handledEncryptParams.clear();
-                handledEncryptParams.add("$");
-            } else {
-                Map<String, Object> tmpBodyParams = new HashMap<>();
-                for (String key : bodyParams.keySet()) {
-                    Object value = bodyParams.get(key);
-                    if (encryptParams.contains(key)) {
-                        // 仅加密非文件参数
-                        if (!isFileParam(value)) {
-                            tmpBodyParams.put(key, encryptParam(encryptKey, value.toString()));
-                            handledEncryptParams.add(key);
-                        } else {
-                            tmpBodyParams.put(key, value);
-                        }
-                    } else {
-                        tmpBodyParams.put(key, value);
-                    }
-                }
-                handledBodyParams = tmpBodyParams;
-            }
+            handledBodyParams = json;
+        } else {
+            handledBodyParams = encryptParams(bodyParams, toEncrypt, encryptKey, handledEncryptParams);
         }
 
-        // 构建认证信息
-        Map<String, String> headers = buildAuthHeaders(httpMethod, apiUri, contentType, handledQueryParams, handledBodyParams,
-                encryptKey, encryptHeaders, handledEncryptParams, yopPublicKey, isvPrivateKey);
+        // 请求头
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put(YOP_SDK_LANGS, "java");
+        headers.put(YOP_SDK_VERSION, "4.0.0");
+        headers.put(YOP_APPKEY, appKey);
+        headers.put(YOP_REQUEST_ID, requestId);
+        // multipart 的 Content-Type 由 httpclient 自动生成(带boundary)，不参与签名
+        if (contentType != YopRequestContentType.MULTIPART_FORM) {
+            headers.put(CONTENT_TYPE, contentType.getValue());
+        }
 
-        // 构建http请求
-        HttpUriRequest httpUriRequest = buildHttpRequest(serverRoot + apiUri, httpMethod, contentType,
-                headers, handledQueryParams, handledBodyParams);
+        // 加密头：请求参数没有命中加密的情况下也带上加密头，用于响应结果加密
+        if (encrypt) {
+            headers.put(YOP_ENCRYPT, buildEncryptHeader(Collections.<String>emptySet(), handledEncryptParams,
+                    encryptKey, yopPublicKey));
+        }
 
-        // 发送http请求
-        HttpResponse response = httpClient.execute(httpUriRequest);
+        // 摘要头
+        headers.put(YOP_CONTENT_SHA256, calculateContentSha256(httpMethod, contentType, handledBodyParams));
 
-        // 处理API响应
-        ApiResponse apiResponse = handleResponse(requestType, response, yopPublicKey, encryptKey);
-        return apiResponse;
+        // 待签名头
+        SortedMap<String, String> headersToSign = new TreeMap<>();
+        for (Map.Entry<String, String> entry : headers.entrySet()) {
+            String name = entry.getKey().trim().toLowerCase();
+            if (HEADERS_TO_SIGN.contains(name) && isNotBlank(entry.getValue())) {
+                headersToSign.put(name, entry.getValue());
+            }
+        }
+        if (contentType == YopRequestContentType.JSON) {
+            // httpclient 会按请求体自动设置 Content-Length，这里只参与签名
+            headersToSign.put(CONTENT_LENGTH, String.valueOf(((String) handledBodyParams).getBytes(DEFAULT_ENCODING).length));
+        }
+
+        // 签名头
+        String authString = buildAuthString(appKey, timestamp, DEFAULT_EXPIRATION_IN_SECONDS);
+        String canonicalRequest = buildCanonicalRequest(authString, httpMethod, apiUri, contentType,
+                handledQueryParams, headersToSign);
+        String signature = encodeUrlSafeBase64(sign(canonicalRequest.getBytes(DEFAULT_ENCODING), isvPrivateKey))
+                + DOLLAR + SIGNATURE_DIGEST_SUFFIX;
+        headers.put(AUTHORIZATION, buildAuthorizationHeader(authString,
+                String.join(SEMICOLON, headersToSign.keySet()), signature));
+
+        SignedRequest signedRequest = new SignedRequest();
+        signedRequest.httpMethod = httpMethod;
+        signedRequest.contentType = contentType;
+        signedRequest.queryParams = handledQueryParams;
+        signedRequest.bodyParams = handledBodyParams;
+        signedRequest.headers = headers;
+        signedRequest.canonicalRequest = canonicalRequest;
+        return signedRequest;
+    }
+
+    private static Map<String, Object> encryptParams(Map<String, Object> params, Set<String> encryptParams,
+                                                     String encryptKey, Set<String> handledEncryptParams) throws Exception {
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : params.entrySet()) {
+            String key = entry.getKey();
+            Object value = entry.getValue();
+            if (encryptParams.contains(key)) {
+                if (isFileParam(value)) {
+                    // 文件参数，加密文件流
+                    FileParam fileParam = toFileParam(value);
+                    result.put(key, new FileParam(encryptStream(encryptKey, fileParam.getInputStream()),
+                            fileParam.getFileName()));
+                } else {
+                    result.put(key, encryptParam(encryptKey, value.toString()));
+                }
+                handledEncryptParams.add(key);
+            } else {
+                result.put(key, value);
+            }
+        }
+        return result;
     }
 
     private static Map<String, Object> autoFixParams(Map<String, Object> params) {
         if (null == params || params.isEmpty()) {
             return Collections.emptyMap();
         }
-        Map<String, Object> result = new HashMap<>();
-        params.forEach((key, value) -> {
-            if (null != key && null!= value) {
-                result.put(key, value);
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : params.entrySet()) {
+            if (null != entry.getKey() && null != entry.getValue()) {
+                result.put(entry.getKey(), entry.getValue());
             }
-        });
+        }
         return result;
     }
 
     /**
      * 处理API响应
      *
-     * @param requestType  请求类型
-     * @param response    HTTP响应
-     * @param publicKey   平台公钥
-     * @param encryptKey  加密会话密钥
+     * @param requestType   请求类型
+     * @param response      HTTP响应
+     * @param yopPublicKey  平台公钥
+     * @param isvPrivateKey 商户私钥(响应加密头中带有加密密钥时用来解密)
+     * @param encryptKey    请求时的会话密钥
      * @return API响应对象
      */
-    public static ApiResponse handleResponse(YopRequestType requestType, HttpResponse response, String publicKey, String encryptKey) {
-        try {
-            // 1. 获取状态码
-            int statusCode = response.getStatusLine().getStatusCode();
+    public static ApiResponse handleResponse(YopRequestType requestType, HttpResponse response,
+                                             String yopPublicKey, String isvPrivateKey, String encryptKey) throws Exception {
+        // 1. 获取状态码
+        int statusCode = response.getStatusLine().getStatusCode();
 
-            // 2. 获取响应头
-            Map<String, String> headers = new HashMap<>();
-            for (Header header : response.getAllHeaders()) {
-                headers.put(header.getName(), header.getValue());
-            }
-            String signature = headers.get(YOP_SIGN);
-            String requestId = headers.get(YOP_REQUEST_ID);
-            String encrypt = headers.get(YOP_ENCRYPT);
+        // 2. 获取响应头(忽略大小写)
+        Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (Header header : response.getAllHeaders()) {
+            headers.put(header.getName(), header.getValue());
+        }
+        String signature = headers.get(YOP_SIGN);
+        String requestId = headers.get(YOP_REQUEST_ID);
 
-            // 3. 获取响应内容
-            HttpEntity entity = response.getEntity();
-            if (requestType == YopRequestType.FILE_DOWNLOAD) {
-                // 文件下载响应
-                return handleFileDownloadResponse(headers, response, requestId, encrypt, encryptKey);
-            }
-            String responseContent = EntityUtils.toString(entity, DEFAULT_ENCODING);
-
-            // 4. 验证响应签名（如果有）
-            if (signature != null && !signature.isEmpty()) {
-                boolean validSignature = verifyResponseSignature(responseContent, signature, publicKey);
-                if (!validSignature) {
-                    throw new SecurityException("响应签名验证失败");
+        // 3. 解析响应加密头
+        ResponseEncrypt responseEncrypt = parseResponseEncrypt(headers.get(YOP_ENCRYPT), isvPrivateKey, encryptKey);
+        if (null != responseEncrypt) {
+            for (String encryptHeader : responseEncrypt.encryptHeaders) {
+                if (headers.containsKey(encryptHeader)) {
+                    headers.put(encryptHeader, decryptParam(responseEncrypt.encryptKey, headers.get(encryptHeader)));
                 }
             }
-
-            // 5. 解析响应内容
-            ApiResponse apiResponse = new ApiResponse();
-            apiResponse.setStatusCode(statusCode);
-            apiResponse.setRequestId(requestId);
-            apiResponse.setRawContent(responseContent);
-
-            // 6. 根据状态码处理
-            if (statusCode == 200) {
-                // 成功响应
-                apiResponse.setSuccess(true);
-                apiResponse.setResult(parseSuccessResponse(responseContent, encrypt, encryptKey));
-            } else if (statusCode == 500) {
-                // 业务错误
-                apiResponse.setSuccess(false);
-                apiResponse.setError(parseErrorResponse(responseContent));
-            } else {
-                // 其他错误
-                apiResponse.setSuccess(false);
-                ApiError error = new ApiError();
-                error.setCode("SYSTEM_ERROR");
-                error.setMessage("Unexpected status code: " + statusCode);
-                apiResponse.setError(error);
-            }
-
-            return apiResponse;
-        } catch (Exception e) {
-            throw new RuntimeException("处理响应失败", e);
         }
-    }
 
-    private static ApiResponse handleFileDownloadResponse(Map<String, String> rspHeaders, HttpResponse response, String requestId, String encrypt, String encryptKey) throws Exception {
-        int statusCode = response.getStatusLine().getStatusCode();
+        // 4. 文件下载响应
+        HttpEntity entity = response.getEntity();
+        if (requestType == YopRequestType.FILE_DOWNLOAD && isSuccess(statusCode) && isDownloadResponse(response)) {
+            return handleFileDownloadResponse(headers, response, requestId, responseEncrypt);
+        }
+
+        // 5. 获取响应内容
+        String responseContent = null == entity ? EMPTY : EntityUtils.toString(entity, DEFAULT_ENCODING);
+
+        // 6. 验证响应签名（如果有），验签基于密文
+        if (isNotBlank(signature)) {
+            if (!verifyResponseSignature(responseContent, signature, yopPublicKey)) {
+                throw new SecurityException("响应签名验证失败, requestId:" + requestId);
+            }
+        }
+
+        // 7. 解析响应内容
         ApiResponse apiResponse = new ApiResponse();
         apiResponse.setStatusCode(statusCode);
         apiResponse.setRequestId(requestId);
+        apiResponse.setRawContent(responseContent);
 
-        if (statusCode == 200 && isDownloadResponse(response)) {
+        // 8. 根据状态码处理
+        if (isSuccess(statusCode)) {
             // 成功响应
             apiResponse.setSuccess(true);
-            InputStream rawContent;
-            if (null != encrypt && null != encryptKey) {
-                rawContent = decryptStream(encryptKey, response.getEntity().getContent());
-            } else {
-                rawContent = response.getEntity().getContent();
-            }
-            apiResponse.setRawContent(rawContent);
-            File tmpFile = saveFile(rawContent, rspHeaders);
-            apiResponse.setResult(tmpFile);
-        } else if (statusCode == 500) {
-            // 业务错误
+            apiResponse.setResult(parseSuccessResponse(responseContent, responseEncrypt));
+        } else if (isJson(responseContent)) {
+            // 业务错误/网关错误
             apiResponse.setSuccess(false);
-            apiResponse.setError(parseErrorResponse(EntityUtils.toString(response.getEntity(), DEFAULT_ENCODING)));
+            apiResponse.setError(parseErrorResponse(responseContent));
         } else {
+            // 其他错误
             apiResponse.setSuccess(false);
-            apiResponse.setRawContent(EntityUtils.toString(response.getEntity(), DEFAULT_ENCODING));
             ApiError error = new ApiError();
             error.setCode("SYSTEM_ERROR");
             error.setMessage("Unexpected status code: " + statusCode);
@@ -629,11 +682,36 @@ public class YopRsaEncryptExample {
         return apiResponse;
     }
 
+    private static boolean isSuccess(int statusCode) {
+        return statusCode / 100 == 2 && statusCode != 204;
+    }
+
+    private static boolean isJson(String content) {
+        String trimmed = null == content ? EMPTY : content.trim();
+        return trimmed.startsWith("{");
+    }
+
+    private static ApiResponse handleFileDownloadResponse(Map<String, String> rspHeaders, HttpResponse response,
+                                                          String requestId, ResponseEncrypt responseEncrypt) throws Exception {
+        ApiResponse apiResponse = new ApiResponse();
+        apiResponse.setStatusCode(response.getStatusLine().getStatusCode());
+        apiResponse.setRequestId(requestId);
+        apiResponse.setSuccess(true);
+        InputStream rawContent = response.getEntity().getContent();
+        if (null != responseEncrypt) {
+            rawContent = decryptStream(responseEncrypt.encryptKey, rawContent);
+        }
+        File tmpFile = saveFile(rawContent, rspHeaders);
+        apiResponse.setRawContent(tmpFile.getAbsolutePath());
+        apiResponse.setResult(tmpFile);
+        return apiResponse;
+    }
+
     /**
      * 保存文件到本地
      *
-     * @param content
-     * @param headers
+     * @param content 文件流
+     * @param headers 响应头
      * @return File
      */
     public static File saveFile(InputStream content, Map<String, String> headers) {
@@ -646,7 +724,7 @@ public class YopRsaEncryptExample {
                 if (isNotBlank(fileName)) {
                     final String[] split = fileName.split("\\.");
                     if (split.length == 2) {
-                        if (strLength(split[0])  > 3) {
+                        if (strLength(split[0]) > 3) {
                             filePrefix = split[0];
                         }
                         if (isNotBlank(split[1])) {
@@ -655,10 +733,13 @@ public class YopRsaEncryptExample {
                     }
                 }
             } catch (Exception e) {
-                LOGGER.error("parse Content-Disposition fail, value:{}, ex:",  contentDisposition, e);
+                LOGGER.error("parse Content-Disposition fail, value:{}, ex:", contentDisposition, e);
             }
             File tmpFile = File.createTempFile(filePrefix, fileSuffix);
-            long fileSize = copyStream(fileContent, Files.newOutputStream(tmpFile.toPath()));
+            long fileSize;
+            try (OutputStream output = Files.newOutputStream(tmpFile.toPath())) {
+                fileSize = copyStream(fileContent, output);
+            }
             LOGGER.info("downloaded file, name:{}, size:{}", tmpFile.getName(), fileSize);
             return tmpFile;
         } catch (Throwable ex) {
@@ -690,17 +771,13 @@ public class YopRsaEncryptExample {
         return cs == null ? 0 : cs.length();
     }
 
-    private static String strTrim(final String str) {
-        return str == null ? null : str.trim();
-    }
-
     public static void closeQuietly(Closeable closeable) {
         try {
             if (null != closeable) {
                 closeable.close();
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            LOGGER.warn("close fail", e);
         }
     }
 
@@ -709,9 +786,9 @@ public class YopRsaEncryptExample {
             return null;
         }
 
-        final String[] parts = contentDisposition.split( "filename=");
+        final String[] parts = contentDisposition.split("filename=");
         if (parts.length == 2) {
-            return strTrim(parts[1]);
+            return parts[1].trim().replace("\"", EMPTY);
         }
         return null;
     }
@@ -721,18 +798,11 @@ public class YopRsaEncryptExample {
                 response.getEntity().getContentType().getValue().startsWith(YOP_HTTP_CONTENT_TYPE_STREAM);
     }
 
-    private static String decryptIfNecessary(String responseContent, String encryptHeader) {
-        if (null == encryptHeader) {
-            return responseContent;
-        }
-
-        return null;
-    }
-
     /**
      * 解析错误响应
-     *
+     * <p>
      * 须引入第三方包 com.fasterxml.jackson.core:jackson-databind
+     *
      * @param content 响应内容
      * @return 错误对象
      */
@@ -763,46 +833,57 @@ public class YopRsaEncryptExample {
 
     /**
      * 解析成功响应
-     *
+     * <p>
      * 须引入第三方包 com.fasterxml.jackson.core:jackson-databind
-     * @param content 响应内容
-     * @param encryptHeader 响应加密头
-     * @param encryptKey 加密会话密钥
+     *
+     * @param content         响应内容
+     * @param responseEncrypt 响应加密信息，为null时未加密
      * @return 解析后的结果对象
      */
-    private static Object parseSuccessResponse(String content, String encryptHeader, String encryptKey) throws Exception {
+    static Object parseSuccessResponse(String content, ResponseEncrypt responseEncrypt) throws Exception {
         JsonNode rootNode = OBJECT_MAPPER.readTree(content);
 
         // 获取result节点
         JsonNode resultNode = rootNode.get("result");
-        if (resultNode != null) {
-            if (null != encryptHeader && null != encryptKey) {
-                String decryptBizData = decryptParam(encryptKey, resultNode.asText());
-                return OBJECT_MAPPER.readValue(decryptBizData, Object.class);
-            }
+        if (resultNode == null) {
+            // 没有result节点
+            throw new RuntimeException("Unexpected响应字符串：" + content);
+        }
+        if (null == responseEncrypt || responseEncrypt.encryptParams.isEmpty()) {
             return OBJECT_MAPPER.convertValue(resultNode, Object.class);
         }
-
-        // 没有result节点
-        throw new RuntimeException("Unexpected响应字符串：" + content);
+        if (responseEncrypt.isTotalEncrypt()) {
+            // 整体加密：result 为密文字符串，解密后为json
+            String decryptBizData = decryptParam(responseEncrypt.encryptKey, resultNode.asText());
+            return OBJECT_MAPPER.readValue(decryptBizData, Object.class);
+        }
+        // 部分加密：按 jsonPath 解密对应字段(仅支持 $.a.b 形式)
+        for (String path : responseEncrypt.encryptParams) {
+            decryptJsonPath(resultNode, path, responseEncrypt.encryptKey);
+        }
+        return OBJECT_MAPPER.convertValue(resultNode, Object.class);
     }
 
-    private static String decryptParam(String aesKey, String encryptContent) throws Exception {
-        final Cipher cipher = getInitializedCipher(Cipher.DECRYPT_MODE, aesKey);
-        // 返回的json有格式化，需要去掉后再解码
-        return new String(cipher.doFinal(decodeBase64(urlSafeDecode(encryptContent.replaceAll("[\r\n]", EMPTY)))), DEFAULT_ENCODING);
-    }
-
-    private static InputStream decryptStream(String aesKey, InputStream encryptStream) throws Exception {
-        final Cipher cipher = getInitializedCipher(Cipher.DECRYPT_MODE, aesKey);
-        return new CipherInputStream(encryptStream, cipher);
+    private static void decryptJsonPath(JsonNode root, String path, String encryptKey) throws Exception {
+        if (!path.startsWith("$.")) {
+            throw new UnsupportedOperationException("unsupported jsonPath:" + path);
+        }
+        String[] names = path.substring(2).split("\\.");
+        JsonNode parent = root;
+        for (int i = 0; i < names.length - 1 && null != parent; i++) {
+            parent = parent.get(names[i]);
+        }
+        String last = names[names.length - 1];
+        if (parent instanceof ObjectNode && parent.has(last) && isNotBlank(parent.get(last).asText())) {
+            ((ObjectNode) parent).set(last, TextNode.valueOf(decryptParam(encryptKey, parent.get(last).asText())));
+        }
     }
 
     /**
      * 验证响应签名
      *
-     * @param content 响应内容
-     * @param signature 响应签名（来自x-yop-sign头）
+     * @param content            响应内容
+     * @param signature          响应签名（来自x-yop-sign头）
      * @param publicKeyBase64Str 平台公钥(base64格式)
      * @return 验证结果
      */
@@ -816,20 +897,14 @@ public class YopRsaEncryptExample {
             String normalizedContent = content.replaceAll("[ \t\n]", EMPTY);
             byte[] contentBytes = normalizedContent.getBytes(DEFAULT_ENCODING);
 
-            // 2. 解析签名
+            // 2. 解析签名，如果签名包含算法标识，分离出来
             String signatureValue = signature;
-            String algorithm = "SHA256";
-
-            // 如果签名包含算法标识，分离出来
-            if (signature.contains("$")) {
-                String[] parts = signature.split("\\$");
-                signatureValue = parts[0];
-                algorithm = parts[1];
+            if (signature.contains(DOLLAR)) {
+                signatureValue = signature.substring(0, signature.indexOf(DOLLAR));
             }
 
-            // 3. 解码签名（URL安全Base64 -> 标准Base64 -> 二进制）
-            String standardBase64 = urlSafeDecode(signatureValue);
-            byte[] signatureBytes = decodeBase64(standardBase64);
+            // 3. 解码签名（兼容URL安全Base64与标准Base64）
+            byte[] signatureBytes = decodeBase64(signatureValue);
 
             // 4. 加载公钥
             PublicKey publicKey = string2PublicKey(publicKeyBase64Str);
@@ -849,183 +924,92 @@ public class YopRsaEncryptExample {
      * 构造HttpRequest
      *
      * @param requestUrl    请求URL
-     * @param requestMethod 请求方法
-     * @param contentType   请求体格式
-     * @param headers       请求头
-     * @param queryParams   请求URL参数
-     * @param bodyParams    请求体参数
-     * @return
-     * @throws UnsupportedEncodingException
+     * @param signedRequest 已签名的请求
+     * @return HttpUriRequest
      */
-    public static HttpUriRequest buildHttpRequest(String requestUrl,
-                                                     YopRequestMethod requestMethod,
-                                                     YopRequestContentType contentType,
-                                                     Map<String, String> headers,
-                                                     Map<String, Object> queryParams,
-                                                     Object bodyParams)
-            throws UnsupportedEncodingException, JsonProcessingException, FileNotFoundException {
-        // 3. 创建请求
+    static HttpUriRequest buildHttpRequest(String requestUrl, SignedRequest signedRequest) throws IOException {
         HttpRequestBase request;
 
-        if (requestMethod == YopRequestMethod.POST) {
-            // POST请求
+        // query参数，注意，此处值需要urlEncode两次(与SDK一致)
+        String queryString = encodeParams(signedRequest.queryParams);
+        if (isNotBlank(queryString)) {
+            requestUrl = requestUrl + "?" + queryString;
+        }
+
+        if (signedRequest.httpMethod == YopRequestMethod.POST) {
             HttpPost post = new HttpPost(requestUrl);
-            if (null != bodyParams) {
-                if (contentType == YopRequestContentType.JSON) {
-                    // application/json格式请求体
-                    StringEntity entity = new StringEntity((String) bodyParams, DEFAULT_ENCODING);
-                    entity.setContentType(contentType.getValue());
-                    post.setEntity(entity);
-                    post.addHeader(CONTENT_TYPE, contentType.getValue());
-                } else if (contentType == YopRequestContentType.MULTIPART_FORM) {
-                    // multipart/form-data格式请求体
-                    MultipartEntityBuilder builder = MultipartEntityBuilder.create();
-                    builder.setMode(HttpMultipartMode.BROWSER_COMPATIBLE);
-                    for (Map.Entry<String, Object> entry : ((Map<String, Object>) bodyParams).entrySet()) {
-                        String name = entry.getKey();
-                        Object value = entry.getValue();
-                        if (value instanceof FileParam) {
-                            // 文件包装类参数
-                            FileParam file = (FileParam) value;
-                            builder.addBinaryBody(name, file.getInputStream(),
-                                    ContentType.DEFAULT_BINARY, file.getFilaName());
-                        } else if (value instanceof File) {
-                            // 文件参数
-                            File file = (File) value;
-                            builder.addBinaryBody(name, new FileInputStream(file), ContentType.DEFAULT_BINARY, file.getName());
-                        } else if (value instanceof InputStream) {
-                            // 流文件参数
-                            builder.addBinaryBody(name, (InputStream) value, ContentType.DEFAULT_BINARY, randomFileName());
-                        } else {
-                            // 普通字符串参数，注意，此处urlEncode一次
-                            builder.addTextBody(name, URLEncoder.encode(value.toString(), DEFAULT_ENCODING), ContentType.TEXT_PLAIN);
-                        }
-                        post.setEntity(builder.build());
+            if (signedRequest.contentType == YopRequestContentType.JSON) {
+                // application/json格式请求体
+                post.setEntity(new ByteArrayEntity(((String) signedRequest.bodyParams).getBytes(DEFAULT_ENCODING)));
+            } else if (signedRequest.contentType == YopRequestContentType.MULTIPART_FORM) {
+                // multipart/form-data格式请求体
+                MultipartEntityBuilder builder = MultipartEntityBuilder.create();
+                builder.setMode(HttpMultipartMode.BROWSER_COMPATIBLE);
+                for (Map.Entry<String, Object> entry : castToMap(signedRequest.bodyParams).entrySet()) {
+                    String name = entry.getKey();
+                    Object value = entry.getValue();
+                    if (isFileParam(value)) {
+                        FileParam file = toFileParam(value);
+                        builder.addBinaryBody(name, file.getInputStream(), ContentType.DEFAULT_BINARY, file.getFileName());
+                    } else {
+                        // 普通字符串参数，注意，此处只urlEncode一次(与签名时的编码方式相同)
+                        builder.addTextBody(normalize(name), normalize(value.toString()));
                     }
-                } else {
-                    // application/x-www-form-urlencoded格式请求体，注意，此处需要urlEncode两次(手动一次+httpclient处理一次)
-                    List<NameValuePair> formParams = new ArrayList<>();
-                    for (Map.Entry<String, Object> entry : ((Map<String, Object>) bodyParams).entrySet()) {
-                        formParams.add(new BasicNameValuePair(entry.getKey(), URLEncoder.encode(entry.getValue().toString(), DEFAULT_ENCODING)));
-                    }
-                    post.setEntity(new UrlEncodedFormEntity(formParams, DEFAULT_ENCODING));
-                    post.addHeader(CONTENT_TYPE, YopRequestContentType.FORM_URL_ENCODE.getValue());
                 }
+                post.setEntity(builder.build());
+            } else {
+                // application/x-www-form-urlencoded格式请求体，注意，此处值需要urlEncode两次(与SDK一致)
+                post.setEntity(new StringEntity(encodeParams(castToMap(signedRequest.bodyParams)), DEFAULT_ENCODING));
             }
             request = post;
         } else {
             // GET请求
-            StringBuilder urlWithParams = new StringBuilder(requestUrl);
-
-            // 添加查询参数
-            if (queryParams != null && !queryParams.isEmpty()) {
-                urlWithParams.append("?");
-                List<String> paramPairs = new ArrayList<>();
-
-                for (Map.Entry<String, Object> entry : queryParams.entrySet()) {
-                    String encodedName = URLEncoder.encode(entry.getKey(), DEFAULT_ENCODING);
-                    // 注意，此处需要urlEncode两次
-                    String encodedValue = URLEncoder.encode(entry.getValue().toString(), DEFAULT_ENCODING);
-                    paramPairs.add(encodedName + "=" + URLEncoder.encode(encodedValue, DEFAULT_ENCODING));
-                }
-
-                urlWithParams.append(String.join("&", paramPairs));
-            }
-
-            request = new HttpGet(urlWithParams.toString());
-            request.addHeader(CONTENT_TYPE, YopRequestContentType.FORM_URL_ENCODE.getValue());
+            request = new HttpGet(requestUrl);
         }
 
-        // 4. 添加请求头
-        for (Map.Entry<String, String> entry : headers.entrySet()) {
+        // 添加请求头
+        for (Map.Entry<String, String> entry : signedRequest.headers.entrySet()) {
             request.addHeader(entry.getKey(), entry.getValue());
         }
         return request;
     }
 
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> castToMap(Object params) {
+        return (Map<String, Object>) params;
+    }
+
+    /**
+     * 构造 query/form 参数串：name 编码一次，value 编码两次(与 SDK HttpUtils.encodeParameters 一致)
+     */
+    private static String encodeParams(Map<String, Object> params) throws UnsupportedEncodingException {
+        if (null == params || params.isEmpty()) {
+            return EMPTY;
+        }
+        List<String> pairs = new ArrayList<>();
+        for (Map.Entry<String, Object> entry : params.entrySet()) {
+            String encodedValue = URLEncoder.encode(entry.getValue().toString(), DEFAULT_ENCODING);
+            pairs.add(URLEncoder.encode(entry.getKey(), DEFAULT_ENCODING) + "="
+                    + URLEncoder.encode(encodedValue, DEFAULT_ENCODING));
+        }
+        return String.join("&", pairs);
+    }
+
     private static byte[] generateRandomKey() throws NoSuchAlgorithmException {
         //实例化
-        KeyGenerator generator = KeyGenerator.getInstance("AES");
+        KeyGenerator generator = KeyGenerator.getInstance(AES);
         //设置密钥长度
         generator.init(128);
         //生成密钥
         return generator.generateKey().getEncoded();
     }
 
-
-    private static Map<String, String> buildAuthHeaders(YopRequestMethod httpMethod,
-                                                        String apiUri,
-                                                        YopRequestContentType contentType,
-                                                        Map<String, Object> queryParams,
-                                                        Object bodyParams,
-                                                        String encryptKey, Set<String> encryptHeaders, Set<String> encryptParams,
-                                                        String yopPublicKey, String isvPrivateKey) throws Exception {
-        Map<String, String> headers = new HashMap<>();
-        headers.put(YOP_SDK_LANGS, "java");
-        headers.put(YOP_SDK_VERSION, "4.0.0");
-        headers.put(YOP_APPKEY, APP_KEY);
-        headers.put(YOP_REQUEST_ID, UUID.randomUUID().toString());
-
-        // 加密头
-        if (null != encryptKey && null != encryptParams) {
-            headers.put(YOP_ENCRYPT, buildEncryptHeader(encryptHeaders, encryptParams, encryptKey, yopPublicKey));
-        }
-
-        // 摘要头
-        headers.put(YOP_CONTENT_SHA256, calculateContentSha256(httpMethod, contentType == YopRequestContentType.JSON, bodyParams));
-
-        // 签名头
-        headers.put(AUTHORIZATION, signRequest(httpMethod, apiUri, contentType, headers, queryParams, isvPrivateKey));
-        return headers;
-    }
-
-    private static String signRequest(YopRequestMethod requestMethod, String requestUri,
-                                      YopRequestContentType contentType,
-                                      Map<String, String> headers,
-                                      Map<String, Object> queryParams,
-                                      String isvPrivateKey) throws Exception {
-        // 1.构造认证字符串
-        String authString = buildAuthString(APP_KEY, 1800);
-
-        // 2.获取规范请求方法
-        String httpRequestMethod = requestMethod.name();
-
-        // 3.获取规范请求URI
-        String canonicalURI = requestUri;
-
-        // 4.获取规范化查询字符串
-        String canonicalQueryString = buildCanonicalQueryString(requestMethod, contentType == YopRequestContentType.JSON,
-                queryParams);
-
-        // 5.获取规范请求头
-        String canonicalHeaders = buildCanonicalHeaders(headers);
-
-        // 6.获取规范请求串
-        StringBuilder canonicalRequest = new StringBuilder()
-                .append(authString)
-                .append("\n")
-                .append(httpRequestMethod)
-                .append("\n")
-                .append(canonicalURI)
-                .append("\n")
-                .append(canonicalQueryString)
-                .append("\n")
-                .append(canonicalHeaders);
-
-
-        // 7.计算签名
-        String signature = urlSafeEncode(encodeBase64(sign(canonicalRequest.toString().getBytes(DEFAULT_ENCODING), isvPrivateKey))) + "$" + "SHA256";
-
-        // 8.构建认证头
-        return buildAuthorizationHeader(authString, String.join(SEMICOLON, HEADERS_TO_SIGN), signature);
-    }
-
     /**
      * 构建认证头
      *
-     * @param authString 认证字符串
+     * @param authString    认证字符串
      * @param signedHeaders 已签名的请求头
-     * @param signature 签名结果
+     * @param signature     签名结果
      * @return 认证头值
      */
     public static String buildAuthorizationHeader(String authString, String signedHeaders, String signature) {
@@ -1035,34 +1019,36 @@ public class YopRsaEncryptExample {
                 signature;
     }
 
-    // 签名计算时至少包含这三个头
-    private static final List<String> HEADERS_TO_SIGN = Arrays.asList(
-            "x-yop-appkey",
-            "x-yop-content-sha256",
-            "x-yop-request-id"
-    );
+    /**
+     * 构建规范请求串
+     */
+    private static String buildCanonicalRequest(String authString, YopRequestMethod httpMethod, String apiUri,
+                                                YopRequestContentType contentType, Map<String, Object> queryParams,
+                                                SortedMap<String, String> headersToSign) {
+        return authString + "\n" +
+                httpMethod.name() + "\n" +
+                getCanonicalURIPath(apiUri) + "\n" +
+                buildCanonicalQueryString(httpMethod, contentType, queryParams) + "\n" +
+                buildCanonicalHeaders(headersToSign);
+    }
+
+    private static String getCanonicalURIPath(String path) {
+        if (path == null) {
+            return SLASH;
+        }
+        String normalizedPath = normalize(path).replace("%2F", SLASH);
+        return path.startsWith(SLASH) ? normalizedPath : SLASH + normalizedPath;
+    }
 
     /**
-     * 构建规范请求头
+     * 构建规范请求头：名称小写，名称与值均做 RFC3986 编码，按字符串排序后用\n连接
      */
-    private static String buildCanonicalHeaders(Map<String, String> headers) {
-        if (headers == null || headers.isEmpty()) {
-            return EMPTY;
-        }
-
-        // 1. 转换头名称为小写并排序
+    private static String buildCanonicalHeaders(SortedMap<String, String> headersToSign) {
         List<String> canonicalHeaders = new ArrayList<>();
-        for (Map.Entry<String, String> entry : headers.entrySet()) {
-            String headerName = entry.getKey().toLowerCase().trim();
-            String headerValue = entry.getValue().trim();
-            if (HEADERS_TO_SIGN.contains(headerName)) {
-                canonicalHeaders.add(headerName + ":" + headerValue);
-            }
+        for (Map.Entry<String, String> entry : headersToSign.entrySet()) {
+            canonicalHeaders.add(normalize(entry.getKey().trim().toLowerCase()) + ":" + normalize(entry.getValue().trim()));
         }
-        // 2. 排序
         Collections.sort(canonicalHeaders);
-
-        // 3. 用\n连接所有签名头
         return String.join("\n", canonicalHeaders);
     }
 
@@ -1073,10 +1059,10 @@ public class YopRsaEncryptExample {
      * @return 规范查询字符串
      */
     private static String buildCanonicalQueryString(YopRequestMethod httpMethod,
-                                             boolean isJsonRequest,
-                                             Map<String, Object> queryParams) {
+                                                    YopRequestContentType contentType,
+                                                    Map<String, Object> queryParams) {
         // 针对POST请求，且内容类型为form，即application/x-www-form-urlencoded或者multipart/form-data的请求，返回空字符串
-        if (httpMethod == YopRequestMethod.POST && !isJsonRequest) {
+        if (httpMethod == YopRequestMethod.POST && contentType != YopRequestContentType.JSON) {
             return EMPTY;
         }
         // 参数编码&排序
@@ -1090,7 +1076,7 @@ public class YopRsaEncryptExample {
             signature.update(data);
             return signature.sign();
         } catch (Exception e) {
-            throw new RuntimeException("SystemError, Sign Fail, key:" + ISV_PRIVATE_KEY + ", ex:", e);
+            throw new RuntimeException("SystemError, Sign Fail, ex:", e);
         }
     }
 
@@ -1099,41 +1085,33 @@ public class YopRsaEncryptExample {
             return KeyFactory.getInstance(RSA).generatePrivate(
                     new PKCS8EncodedKeySpec(decodeBase64(priKey)));
         } catch (Exception e) {
-            throw new RuntimeException("ConfigProblem, IsvPrivateKey ParseFail, value:" + priKey + ", ex:", e);
+            // 不要把私钥打印到日志
+            throw new RuntimeException("ConfigProblem, IsvPrivateKey ParseFail, ex:", e);
         }
     }
 
     /**
      * 构建认证字符串
      *
-     * @param appKey 应用标识
+     * @param appKey         应用标识
+     * @param timestamp      签名时间
      * @param expiredSeconds 过期时间（秒）
      * @return 认证字符串
      */
-    public static String buildAuthString(String appKey, int expiredSeconds) {
-        // 1. 协议版本
-        String protocolVersion = DEFAULT_YOP_PROTOCOL_VERSION + SLASH;
-
-        // 2. 应用标识
-        String appKeyPart = appKey + SLASH;
-
-        // 3. ISO8601格式时间戳
+    public static String buildAuthString(String appKey, Date timestamp, int expiredSeconds) {
+        // ISO8601格式时间戳(UTC)
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'");
         sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
-        String timestamp = sdf.format(new Date()) + SLASH;
 
-        // 4. 过期时间（秒）
-        String expired = String.valueOf(expiredSeconds);
-
-        // 5. 组合认证字符串
-        return protocolVersion + appKeyPart + timestamp + expired;
+        // 协议版本/应用标识/时间戳/过期时间（秒）
+        return DEFAULT_YOP_PROTOCOL_VERSION + SLASH + appKey + SLASH + sdf.format(timestamp) + SLASH + expiredSeconds;
     }
 
     /**
      * 计算请求摘要头
      */
     private static String calculateContentSha256(YopRequestMethod httpMethod,
-                                                 boolean isJsonRequest,
+                                                 YopRequestContentType contentType,
                                                  Object bodyParams) {
         // 针对GET请求，计算为空字符串
         if (httpMethod == YopRequestMethod.GET) {
@@ -1141,64 +1119,68 @@ public class YopRsaEncryptExample {
         }
 
         // 针对POST-JSON格式请求，计算整个json请求体
-        if (isJsonRequest) {
+        if (contentType == YopRequestContentType.JSON) {
             return sha256ToHex((String) bodyParams);
         }
 
-        // 其他格式请求，仅计算非文件类参数
+        // 其他格式请求(form、multipart)，仅计算非文件类参数
         Map<String, Object> nonFileParams = new HashMap<>();
-        for (Map.Entry<String, Object> entry : ((Map<String, Object>) bodyParams).entrySet()) {
-            String key = entry.getKey();
-            Object value = entry.getValue();
-            if (value != null && !isFileParam(value)) {
-                nonFileParams.put(key, value.toString());
+        for (Map.Entry<String, Object> entry : castToMap(bodyParams).entrySet()) {
+            if (!isFileParam(entry.getValue())) {
+                nonFileParams.put(entry.getKey(), entry.getValue());
             }
         }
         return sha256ToHex(sortAndEncodeParams(nonFileParams));
     }
 
     /**
-     * 参数编码&排序
+     * 参数编码&排序：每个参数编码为 name=value(RFC3986)，再按字符串升序排序，用&连接
      */
     private static String sortAndEncodeParams(Map<String, Object> params) {
         if (params == null || params.isEmpty()) {
             return EMPTY;
         }
 
-        // 1. 参数排序（按键名ASCII升序）
-        List<String> paramNames = new ArrayList<>(params.keySet());
-        Collections.sort(paramNames);
-
-        // 2. 构建规范查询字符串
         List<String> queryParts = new ArrayList<>();
-        for (String name : paramNames) {
-            String value = params.get(name).toString();
-            // URL编码参数名和值
-            String encodedName = urlEncodeForSign(name);
-            String encodedValue = urlEncodeForSign(value);
-            queryParts.add(encodedName + "=" + encodedValue);
+        for (Map.Entry<String, Object> entry : params.entrySet()) {
+            queryParts.add(normalize(entry.getKey()) + "=" + normalize(entry.getValue().toString()));
         }
-
-        // 3. 用&连接所有参数对
+        Collections.sort(queryParts);
         return String.join("&", queryParts);
     }
 
     /**
-     * URL编码(签名版)
+     * RFC3986 编码，除 A-Za-z0-9-._~ 外均编码为大写的%XX(与 SDK HttpUtils.normalize 一致)
      */
-    private static String urlEncodeForSign(String value) {
+    static String normalize(String value) {
         try {
-            return URLEncoder.encode(value, DEFAULT_ENCODING)
-                    .replace("+", "%20")
-                    .replace("*", "%2A")
-                    .replace("%7E", "~");
+            StringBuilder builder = new StringBuilder();
+            for (byte b : value.getBytes(DEFAULT_ENCODING)) {
+                int c = b & 0xFF;
+                if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+                        || c == '-' || c == '.' || c == '_' || c == '~') {
+                    builder.append((char) c);
+                } else {
+                    builder.append(String.format("%%%02X", c));
+                }
+            }
+            return builder.toString();
         } catch (UnsupportedEncodingException e) {
-            throw new RuntimeException("URL编码失败", e);
+            throw new RuntimeException(e);
         }
     }
 
     private static boolean isFileParam(Object value) {
-        return null != value && (value instanceof File || value instanceof InputStream || value instanceof FileParam);
+        return value instanceof File || value instanceof InputStream || value instanceof FileParam;
+    }
+
+    private static FileParam toFileParam(Object value) throws FileNotFoundException {
+        if (value instanceof FileParam) {
+            return (FileParam) value;
+        } else if (value instanceof File) {
+            return new FileParam((File) value);
+        }
+        return new FileParam((InputStream) value);
     }
 
     /**
@@ -1218,13 +1200,7 @@ public class YopRsaEncryptExample {
     private static String sha256ToHex(String content) {
         try {
             MessageDigest md = MessageDigest.getInstance(DEFAULT_DIGEST_ALG);
-            ByteArrayInputStream inputStream = new ByteArrayInputStream(content.getBytes(DEFAULT_ENCODING));
-            DigestInputStream digestInputStream = new DigestInputStream(inputStream, md);
-            byte[] buffer = new byte[1024];
-            while (digestInputStream.read(buffer) > -1) {
-            }
-            byte[] digestBytes = digestInputStream.getMessageDigest().digest();
-            return encodeHex(digestBytes);
+            return encodeHex(md.digest(content.getBytes(DEFAULT_ENCODING)));
         } catch (Exception e) {
             throw new RuntimeException("sha256 fail", e);
         }
@@ -1249,6 +1225,8 @@ public class YopRsaEncryptExample {
      * 加密协议头(请求)：
      * <p>
      * yop-encrypt-v1/{服务端证书序列号}/{密钥类型(必填)}_{分组模式(必填)}_{填充算法(必填)}/{加密密钥值(必填)}/{IV}{;}{附加信息}/{客户端支持的大参数加密模式(必填)}/{encryptHeaders}/{encryptParams}
+     * <p>
+     * RSA 不传服务端证书序列号、IV、附加信息；加密密钥值与 encryptParams 均为 URL安全Base64(无填充)
      */
     public static String buildEncryptHeader(Set<String> encryptHeaders, Set<String> encryptParams,
                                             String encryptKey, String yopPublicKey) throws Exception {
@@ -1259,38 +1237,114 @@ public class YopRsaEncryptExample {
             encryptParams = Collections.emptySet();
         }
 
-        return "yop-encrypt-v1" + SLASH +
+        return YOP_ENCRYPT_PROTOCOL + SLASH +
                 EMPTY + SLASH + //rsa 为空
                 AES_ENCRYPT_ALG.replace(SLASH, UNDER_LINE) + SLASH +
-                urlSafeEncode(encodeBase64(encryptKey(decodeBase64(encryptKey), string2PublicKey(yopPublicKey)))) + SLASH +
+                encodeUrlSafeBase64(rsaEncrypt(decodeBase64(encryptKey), string2PublicKey(yopPublicKey))) + SLASH +
                 EMPTY + SLASH +
                 STREAM + SLASH +
                 String.join(SEMICOLON, encryptHeaders) + SLASH +
-                urlSafeEncode(encodeBase64(String.join(SEMICOLON, encryptParams).getBytes(DEFAULT_ENCODING)));
+                encodeUrlSafeBase64(String.join(SEMICOLON, encryptParams).getBytes(DEFAULT_ENCODING));
     }
 
-    private static byte[] encryptKey(byte[] data, Key key) {
-        Cipher cipher;
-        try {
-            cipher = Cipher.getInstance(RSA_ENCRYPT_ALG);
-            cipher.init(Cipher.ENCRYPT_MODE, key);
-            return cipher.doFinal(data);
-        } catch (Exception e) {
-            throw new RuntimeException("SystemError, Encrypt Fail, key:"
-                    + key + ", cause:" + e.getMessage(), e);
+    /**
+     * 响应加密信息
+     */
+    static class ResponseEncrypt {
+        // 会话密钥(Base64)
+        String encryptKey;
+        Set<String> encryptHeaders = new HashSet<>();
+        Set<String> encryptParams = new HashSet<>();
+
+        boolean isTotalEncrypt() {
+            return encryptParams.size() == 1 && encryptParams.contains(DOLLAR);
         }
     }
 
-    private static String encryptParam(String aesKey, String plain) throws Exception {
+    /**
+     * 解析响应加密头(格式同请求加密头)
+     * <p>
+     * 加密密钥值不为空时，用商户私钥解密得到响应的会话密钥；为空时沿用请求的会话密钥
+     *
+     * @return 响应未加密时返回null
+     */
+    static ResponseEncrypt parseResponseEncrypt(String encryptHeader, String isvPrivateKey, String requestEncryptKey) {
+        if (!isNotBlank(encryptHeader)) {
+            return null;
+        }
+        String[] items = encryptHeader.split(SLASH, -1);
+        if (items.length < 8 || !YOP_ENCRYPT_PROTOCOL.equals(items[0])) {
+            throw new IllegalArgumentException("illegal response encrypt header:" + encryptHeader);
+        }
+        if (isNotBlank(items[2]) && !AES_ENCRYPT_ALG.equals(items[2].replace(UNDER_LINE, SLASH))) {
+            throw new UnsupportedOperationException("unsupported response encrypt alg:" + items[2]);
+        }
+        ResponseEncrypt result = new ResponseEncrypt();
+        result.encryptKey = requestEncryptKey;
+        if (isNotBlank(items[3])) {
+            try {
+                result.encryptKey = encodeBase64(rsaDecrypt(decodeBase64(items[3]), string2PrivateKey(isvPrivateKey)));
+            } catch (Exception e) {
+                LOGGER.warn("decrypt response encrypt key fail, use request encrypt key instead, ex:", e);
+            }
+        }
+        if (null == result.encryptKey) {
+            throw new IllegalStateException("response encrypted, but no encrypt key found");
+        }
+        if (isNotBlank(items[6])) {
+            result.encryptHeaders.addAll(Arrays.asList(items[6].split(SEMICOLON)));
+        }
+        if (isNotBlank(items[7])) {
+            // 兼容网关未encode场景
+            String params = DOLLAR.equals(items[7]) ? DOLLAR : new String(decodeBase64(items[7]), StandardCharsets.UTF_8);
+            result.encryptParams.addAll(Arrays.asList(params.split(SEMICOLON)));
+        }
+        return result;
+    }
+
+    private static byte[] rsaEncrypt(byte[] data, Key key) {
+        try {
+            Cipher cipher = Cipher.getInstance(RSA_ENCRYPT_ALG);
+            cipher.init(Cipher.ENCRYPT_MODE, key);
+            return cipher.doFinal(data);
+        } catch (Exception e) {
+            throw new RuntimeException("SystemError, Encrypt Fail, cause:" + e.getMessage(), e);
+        }
+    }
+
+    private static byte[] rsaDecrypt(byte[] data, Key key) {
+        try {
+            Cipher cipher = Cipher.getInstance(RSA_ENCRYPT_ALG);
+            cipher.init(Cipher.DECRYPT_MODE, key);
+            return cipher.doFinal(data);
+        } catch (Exception e) {
+            throw new RuntimeException("SystemError, Decrypt Fail, cause:" + e.getMessage(), e);
+        }
+    }
+
+    static String encryptParam(String aesKey, String plain) throws Exception {
         final Cipher cipher = getInitializedCipher(Cipher.ENCRYPT_MODE, aesKey);
-        return urlSafeEncode(encodeBase64(cipher.doFinal(plain.getBytes(DEFAULT_ENCODING))));
+        return encodeUrlSafeBase64(cipher.doFinal(plain.getBytes(DEFAULT_ENCODING)));
+    }
+
+    static String decryptParam(String aesKey, String encryptContent) throws Exception {
+        final Cipher cipher = getInitializedCipher(Cipher.DECRYPT_MODE, aesKey);
+        return new String(cipher.doFinal(decodeBase64(encryptContent)), DEFAULT_ENCODING);
+    }
+
+    private static InputStream encryptStream(String aesKey, InputStream plainStream) {
+        return new CipherInputStream(plainStream, getInitializedCipher(Cipher.ENCRYPT_MODE, aesKey));
+    }
+
+    static InputStream decryptStream(String aesKey, InputStream encryptStream) {
+        return new CipherInputStream(encryptStream, getInitializedCipher(Cipher.DECRYPT_MODE, aesKey));
     }
 
     private static Cipher getInitializedCipher(int mode, String aesKey) {
         try {
             byte[] key = decodeBase64(aesKey);
             Cipher cipher = Cipher.getInstance(AES_ENCRYPT_ALG);
-            Key secretKey = new SecretKeySpec(key, "AES");
+            Key secretKey = new SecretKeySpec(key, AES);
             cipher.init(mode, secretKey);
             return cipher;
         } catch (Throwable throwable) {
@@ -1308,53 +1362,25 @@ public class YopRsaEncryptExample {
     }
 
     /**
-     * Base64 URL安全替换
-     * 将标准Base64中的'+'替换为'-'，'/'替换为'_'
-     *
-     * @param unSafeBase64Str 标准Base64编码字符串
-     * @return URL安全的Base64编码字符串
-     */
-    public static String urlSafeEncode(String unSafeBase64Str) {
-        if (unSafeBase64Str == null) {
-            return null;
-        }
-        return unSafeBase64Str.replace('+', '-')
-                .replace('/', '_');
-    }
-
-    /**
-     * Base64 URL解码转换
-     * 将URL安全Base64中的'-'替换回'+'，'_'替换回'/'
-     *
-     * @param safeBase64Str URL安全的Base64编码字符串
-     * @return 标准Base64编码字符串
-     */
-    public static String urlSafeDecode(String safeBase64Str) {
-        if (safeBase64Str == null) {
-            return null;
-        }
-        return safeBase64Str.replace('-', '+')
-                .replace('_', '/');
-    }
-
-    /**
-     * Base64 解码(非url安全)
-     *
-     * @param input
-     * @return
+     * Base64 解码，兼容标准Base64与URL安全Base64、有无填充、换行
      */
     public static byte[] decodeBase64(String input) {
-        return Base64.getDecoder().decode(input);
+        return Base64.getDecoder().decode(input.replaceAll("\\s", EMPTY)
+                .replace('-', '+').replace('_', '/'));
     }
 
     /**
      * Base64 编码(非url安全)
-     *
-     * @param input
-     * @return
      */
     public static String encodeBase64(byte[] input) {
         return Base64.getEncoder().encodeToString(input);
+    }
+
+    /**
+     * URL安全Base64编码(无填充)，与 SDK Encodes.encodeUrlSafeBase64 一致
+     */
+    public static String encodeUrlSafeBase64(byte[] input) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(input);
     }
 
     public enum YopRequestMethod {
@@ -1378,20 +1404,18 @@ public class YopRsaEncryptExample {
         MULTI_FILE_UPLOAD,
     }
 
-    private static final String YOP_HTTP_CONTENT_TYPE_JSON = "application/json;charset=UTF-8";
-    private static final String YOP_HTTP_CONTENT_TYPE_FORM = "application/x-www-form-urlencoded;charset=UTF-8";
+    // 与 SDK 保持一致，不带 charset
+    private static final String YOP_HTTP_CONTENT_TYPE_JSON = "application/json";
+    private static final String YOP_HTTP_CONTENT_TYPE_FORM = "application/x-www-form-urlencoded";
     private static final String YOP_HTTP_CONTENT_TYPE_MULTIPART_FORM = "multipart/form-data";
     private static final String YOP_HTTP_CONTENT_TYPE_STREAM = "application/octet-stream";
-    private static final String YOP_HTTP_CONTENT_TYPE_TEXT = "text/plain;charset=UTF-8";
 
     public enum YopRequestContentType {
         FORM_URL_ENCODE(YOP_HTTP_CONTENT_TYPE_FORM),
         MULTIPART_FORM(YOP_HTTP_CONTENT_TYPE_MULTIPART_FORM),
-        JSON(YOP_HTTP_CONTENT_TYPE_JSON),
-        OCTET_STREAM(YOP_HTTP_CONTENT_TYPE_STREAM),
-        TEXT_PLAIN(YOP_HTTP_CONTENT_TYPE_TEXT);
+        JSON(YOP_HTTP_CONTENT_TYPE_JSON);
 
-        private String value;
+        private final String value;
 
         YopRequestContentType(String value) {
             this.value = value;
@@ -1399,10 +1423,6 @@ public class YopRsaEncryptExample {
 
         public String getValue() {
             return value;
-        }
-
-        public void setValue(String value) {
-            this.value = value;
         }
     }
 
@@ -1414,10 +1434,10 @@ public class YopRsaEncryptExample {
         private static final long serialVersionUID = -1L;
 
         // 文件流
-        private InputStream inputStream;
+        private final transient InputStream inputStream;
 
         // 文件名
-        private String filaName = randomFileName();
+        private String fileName = randomFileName();
 
         public FileParam(InputStream inputStream) {
             this.inputStream = inputStream;
@@ -1426,27 +1446,27 @@ public class YopRsaEncryptExample {
         // 本地文件
         public FileParam(File file) throws FileNotFoundException {
             this.inputStream = new FileInputStream(file);
-            this.filaName = file.getName();
+            this.fileName = file.getName();
         }
 
         // 文件流
-        public FileParam(InputStream inputStream, String filaName) {
+        public FileParam(InputStream inputStream, String fileName) {
             this.inputStream = inputStream;
-            this.filaName = filaName;
+            this.fileName = fileName;
         }
 
         // 远端文件
-        public FileParam(URL url, String filaName) throws IOException {
+        public FileParam(URL url, String fileName) throws IOException {
             this.inputStream = url.openStream();
-            this.filaName = filaName;
+            this.fileName = fileName;
         }
 
         public InputStream getInputStream() {
             return inputStream;
         }
 
-        public String getFilaName() {
-            return filaName;
+        public String getFileName() {
+            return fileName;
         }
     }
 
@@ -1566,6 +1586,12 @@ public class YopRsaEncryptExample {
 
         public void setSubMessage(String subMessage) {
             this.subMessage = subMessage;
+        }
+
+        @Override
+        public String toString() {
+            return "ApiError{code='" + code + "', message='" + message + "', subCode='" + subCode
+                    + "', subMessage='" + subMessage + "'}";
         }
     }
 }
