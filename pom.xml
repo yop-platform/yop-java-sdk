@@ -5,7 +5,7 @@
     <artifactId>yop-java-sdk-parent</artifactId>
     <packaging>pom</packaging>
 
-    <version>5.0.0-SNAPSHOT</version>
+    <version>${revision}${changelist}</version>
 
     <modules>
         <module>yop-java-sdk-base</module>
@@ -27,6 +27,9 @@
     <description>本项目用于对接 YOP 上面的 API。</description>
 
     <properties>
+        <!-- 版本号只改 revision；默认产出正式版本，加 -Pdev 产出 SNAPSHOT 用于提测 -->
+        <revision>5.0.0</revision>
+        <changelist></changelist>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <java.version>1.8</java.version>
         <maven.java.version>${java.version}</maven.java.version>
@@ -537,6 +540,33 @@
                 <artifactId>maven-compiler-plugin</artifactId>
             </plugin>
 
+            <!-- 安装、发布时把 pom 中的 ${revision}${changelist} 替换为实际版本，否则依赖方无法解析父 pom -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>flatten-maven-plugin</artifactId>
+                <version>1.6.0</version>
+                <configuration>
+                    <updatePomFile>true</updatePomFile>
+                    <flattenMode>resolveCiFriendliesOnly</flattenMode>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>flatten</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>flatten</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>flatten-clean</id>
+                        <phase>clean</phase>
+                        <goals>
+                            <goal>clean</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
@@ -653,6 +683,14 @@
                     <url>http://artifact.paas.yp:8000/artifactory/yp3g-subsystem-snapshot/</url>
                 </snapshotRepository>
             </distributionManagement>
+        </profile>
+
+        <!-- 提测用：版本带 -SNAPSHOT，配合 -Pyeepay 发到内部 snapshot 仓库；不影响 release(sonatype) 流程 -->
+        <profile>
+            <id>dev</id>
+            <properties>
+                <changelist>-SNAPSHOT</changelist>
+            </properties>
         </profile>
     </profiles>
 </project>

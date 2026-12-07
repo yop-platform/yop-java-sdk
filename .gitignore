@@ -26,3 +26,4 @@ release.properties
 pom.xml.releaseBackup
 
 bazel*
+.flattened-pom.xml
