@@ -1,5 +1,5 @@
 TITLE: Adding YOP SDK Dependency in Maven POM
-DESCRIPTION: Provides the XML snippet for adding the yop-java-sdk dependency to a Maven project's pom.xml file. Specifies the group ID, artifact ID, and version (4.4.0). Requires a Maven project.
+DESCRIPTION: Provides the XML snippet for adding the yop-java-sdk dependency to a Maven project's pom.xml file. Specifies the group ID, artifact ID, and version (5.0.0), plus the RSA (crypto-inter) and SM2 (crypto-gm) crypto modules. Requires a Maven project.
 SOURCE: https://github.com/yop-platform/yop-java-sdk/blob/develop/README.md#_snippet_4
 
 LANGUAGE: XML
@@ -8,20 +8,32 @@ CODE:
 <dependency>
   <groupId>com.yeepay.yop.sdk</groupId>
   <artifactId>yop-java-sdk</artifactId>
-  <version>4.4.0</version>
+  <version>5.0.0</version>
+</dependency>
+<dependency>
+  <groupId>com.yeepay.yop.sdk</groupId>
+  <artifactId>yop-java-sdk-crypto-inter</artifactId>
+  <version>5.0.0</version>
+</dependency>
+<dependency>
+  <groupId>com.yeepay.yop.sdk</groupId>
+  <artifactId>yop-java-sdk-crypto-gm</artifactId>
+  <version>5.0.0</version>
 </dependency>
 ```
 
 ----------------------------------------
 
 TITLE: Adding YOP SDK Dependency in Gradle Build File
-DESCRIPTION: Provides the Groovy snippet for adding the yop-java-sdk dependency to a Gradle project's build file (e.g., build.gradle). Specifies the group, name, and version (4.4.0). Requires a Gradle project.
+DESCRIPTION: Provides the Groovy snippet for adding the yop-java-sdk dependency to a Gradle project's build file (e.g., build.gradle). Specifies the group, name, and version (5.0.0) using the implementation configuration. Requires a Gradle project.
 SOURCE: https://github.com/yop-platform/yop-java-sdk/blob/develop/README.md#_snippet_5
 
 LANGUAGE: Groovy
 CODE:
 ```
-compile group: 'com.yeepay.yop.sdk', name: 'yop-java-sdk', version: '4.4.0'
+implementation 'com.yeepay.yop.sdk:yop-java-sdk:5.0.0'
+implementation 'com.yeepay.yop.sdk:yop-java-sdk-crypto-inter:5.0.0'
+implementation 'com.yeepay.yop.sdk:yop-java-sdk-crypto-gm:5.0.0'
 ```
 
 ----------------------------------------
@@ -70,24 +82,55 @@ mvn clean install
 ----------------------------------------
 
 TITLE: Deploying YOP SDK to Remote Maven Repository
-DESCRIPTION: Describes how to deploy the built SDK artifacts to a configured remote Maven repository using the mvn clean deploy command. Requires Maven and proper repository configuration in settings.xml or pom.xml.
-SOURCE: https://github.com/yop-platform/yop-java-sdk/blob/develop/README.md#_snippet_3
+DESCRIPTION: The project version is ${revision}${changelist} (revision=5.0.0 in the parent pom). By default a release version is built; the dev profile appends -SNAPSHOT. Use the yeepay profile for the internal repository and the release profile for Sonatype. To start the next version, change only the revision property. Requires Maven 3.5+ and repository credentials in settings.xml.
+SOURCE: https://github.com/yop-platform/yop-java-sdk/blob/develop/pom.xml
 
 LANGUAGE: Shell
 CODE:
 ```
-mvn clean deploy
+# internal snapshot (5.0.0-SNAPSHOT)
+mvn clean deploy -Pyeepay,dev -DskipTests
+# internal release (5.0.0)
+mvn clean deploy -Pyeepay -DskipTests
+# Sonatype release (5.0.0)
+mvn clean deploy -Prelease -DskipTests
 ```
 
 ----------------------------------------
 
-TITLE: Executing YOP SDK Release Process with Maven
-DESCRIPTION: Shows the two-step process for releasing the SDK using the Maven Release Plugin. The first command prepares the release, and the second performs the release by deploying artifacts and tagging the repository. Requires Maven and Git.
-SOURCE: https://github.com/yop-platform/yop-java-sdk/blob/develop/README.md#_snippet_6
+TITLE: Reading YOP SDK Error Code and Request Id
+DESCRIPTION: Since 5.0.0 SDK exceptions expose getErrorCode() and getRequestId() without changing getMessage(). YopTracedException.find walks the cause chain and returns the first exception carrying them. Network errors use codes like sdk.invoke.io.read-timeout; gateway business errors keep the gateway code.
+SOURCE: https://github.com/yop-platform/yop-java-sdk/blob/develop/README.md
 
-LANGUAGE: Shell
+LANGUAGE: Java
 CODE:
 ```
-mvn clean -DskipTests release:prepare -Prelease
-mvn release:perform -Prelease
+try {
+    yopClient.request(request);
+} catch (RuntimeException e) {
+    YopTracedException traced = YopTracedException.find(e);
+    String errorCode = traced == null ? null : traced.getErrorCode();
+    String requestId = traced == null ? null : traced.getRequestId();
+}
+```
+
+----------------------------------------
+
+TITLE: Excluding Old BouncyCastle When Upgrading to 5.0.0
+DESCRIPTION: SDK 5.0.0 depends on bcprov-jdk18on / bcpkix-jdk18on 1.87. Exclude bcprov-jdk15on and bcpkix-jdk15on brought in by other dependencies so only one BouncyCastle is on the classpath.
+SOURCE: https://github.com/yop-platform/yop-java-sdk/blob/develop/README.md
+
+LANGUAGE: XML
+CODE:
+```
+<exclusions>
+  <exclusion>
+    <groupId>org.bouncycastle</groupId>
+    <artifactId>bcprov-jdk15on</artifactId>
+  </exclusion>
+  <exclusion>
+    <groupId>org.bouncycastle</groupId>
+    <artifactId>bcpkix-jdk15on</artifactId>
+  </exclusion>
+</exclusions>
 ```

@@ -1,7 +1,7 @@
 # YOP Open Platform Java SDK (yop-java-sdk)
 
 [![Maven Central](https://img.shields.io/maven-central/v/com.yeepay.yop.sdk/yop-java-sdk.svg)](https://search.maven.org/artifact/com.yeepay.yop.sdk/yop-java-sdk)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
 [阅读中文文档](README_zh-CN.md)
 
@@ -25,341 +25,171 @@ This SDK aims to provide Java developers with a convenient, secure, and reliable
 ## 🏁 Quick Start
 
 ### 1. Environment Requirements
-*   Java Development Kit (JDK) 1.8 or higher
+*   JDK 8 or higher (verified on JDK 8 / 11 / 17 / 21 / 25)
 *   Maven 3.x or Gradle
 
 ### 2. Add Dependency
 
+`yop-java-sdk` does not include crypto implementations. Add `yop-java-sdk-crypto-inter` (RSA) and/or `yop-java-sdk-crypto-gm` (SM2) according to your key type.
+
 **Maven Users:**
-Add the following dependency to your project's `pom.xml` file:
 ```xml
 <dependency>
   <groupId>com.yeepay.yop.sdk</groupId>
   <artifactId>yop-java-sdk</artifactId>
   <version>5.0.0</version> <!-- Please replace with the latest stable version -->
 </dependency>
+<!-- International algorithms (RSA) -->
+<dependency>
+  <groupId>com.yeepay.yop.sdk</groupId>
+  <artifactId>yop-java-sdk-crypto-inter</artifactId>
+  <version>5.0.0</version>
+</dependency>
+<!-- Chinese national algorithms (SM2/SM3/SM4) -->
+<dependency>
+  <groupId>com.yeepay.yop.sdk</groupId>
+  <artifactId>yop-java-sdk-crypto-gm</artifactId>
+  <version>5.0.0</version>
+</dependency>
 ```
 
 **Gradle Users:**
-Add the following dependency to your `build.gradle` file:
 ```groovy
 implementation 'com.yeepay.yop.sdk:yop-java-sdk:5.0.0' // Please replace with the latest stable version
+implementation 'com.yeepay.yop.sdk:yop-java-sdk-crypto-inter:5.0.0' // RSA
+implementation 'com.yeepay.yop.sdk:yop-java-sdk-crypto-gm:5.0.0'    // SM2
 ```
+
+**Upgrading from 4.x to 5.0.0:** The SDK depends on `bcprov-jdk18on` / `bcpkix-jdk18on` 1.87. If your project (or dependencies such as hutool or iText) still brings in `bcprov-jdk15on` / `bcpkix-jdk15on`, exclude them so that only one BouncyCastle is on the classpath. No business code changes are needed.
 
 ### 3. Configure Your Merchant Credentials
 
-For **single merchant applications**, the SDK will load the configuration file from the `classpath:/config/yop_sdk_config_default.json` path by default. You only need to:
-1.  Copy the following template file to your project's `src/main/resources/config/` directory.
-2.  Modify key parameters such as `app_key` (your application AppKey) and `isv_private_key` (your application private key) in the file.
+By default the SDK reads `config/yop_sdk_config_default.json` from the classpath. For a single application, put a file with that name under `src/main/resources/config/` and fill in `app_key` and `isv_private_key`; everything else falls back to the SDK's built-in defaults.
 
 ```json
-// Example: yop_sdk_config_default.json
 {
-  "app_key": "YOUR_APP_KEY", // Replace with your application AppKey
-  "isv_private_key": { // Application private key configuration
-    "value": "YOUR_PRIVATE_KEY_STRING" // Replace with your application private key string
-  },
-  "yos_server_root": "https://yos.yeepay.com/yop-center", // YOP service address
-  "preferred_server_roots": [
-    "https://openapi.yeepay.com/yop-center"
-  ],
-  "yop_cert_store": {
-    "enable": false,
-    "valid_after_expire_period": 1674727773000
-  },
-  "yop_report": {
-    "enable": true,
-    "enable_success_report": true,
-    "send_interval_ms": 3000,
-    "stat_interval_ms": 5000,
-    "max_queue_size": 500,
-    "max_fail_count": 10,
-    "max_fail_count_per_exception": 5,
-    "max_elapsed_ms": 15000,
-    "max_packet_size": 50
-  },
-  "http_client": {
-    "connect_timeout": 10000, // Connection timeout (milliseconds)
-    "connect_request_timeout": 5000,
-    "read_timeout": 30000 // Read timeout (milliseconds)
-  }
+  "app_key": "替换为你的appKey",
+  "isv_private_key": [
+    {
+      "app_key": "替换为你的appKey",
+      "store_type": "string",
+      "cert_type": "RSA2048",
+      "value": "替换为你的RSA私钥(PKCS8格式，Base64编码)"
+    }
+  ]
+  // To use a proxy, add:
+  // ,"proxy": { "host": "proxy-host", "port": 8080 }
 }
 ```
 
-**Custom Configuration File Path:**
-If you want to load the configuration file from another location, you can specify it using the JVM parameter `-Dyop.sdk.config.file`:
-*   **Mac/Linux:** `-Dyop.sdk.config.file=file:///path/to/your/yop_sdk_config.json`
-*   **Windows:** `-Dyop.sdk.config.file=file:///D:/path/to/your/yop_sdk_config.json`
+Notes:
 
-For specific container (such as Tomcat, Jetty, WebLogic) JVM parameter settings, please refer to the original documentation or the official documentation of the respective container.
+*   `isv_private_key` is an array, so RSA and SM2 keys can be configured together. `store_type` is `string` for key text (`file_p12` for a p12 file, which also needs `password`); `cert_type` is `RSA2048` or `SM2`. All three fields are required, otherwise the private key fails to load.
+*   `//` comments are allowed in the file.
+*   Endpoints, timeouts and circuit breaking usually need no configuration. Built-in defaults: `preferred_server_roots` for normal APIs are `https://openapi-a.yeepay.com/yop-center` and `https://openapi-h.yeepay.com/yop-center`; `yos_server_root` for file upload/download is `https://yos.yeepay.com/yop-center`; connect timeout 3000 ms, read timeout 30000 ms. Only write the fields you really need to override; see the appendix of the [official guide](https://open.yeepay.com/docs-v3/platform/201.md) for all options.
 
-### 4. Make Your First API Call
+**Custom configuration file path:** specify it with the JVM argument `-Dyop.sdk.config.file`:
+*   **Mac/Linux:** `-Dyop.sdk.config.file=file:///path/to/yop_sdk_config_yours.json`
+*   **Windows:** `-Dyop.sdk.config.file=file:///D:/path/to/yop_sdk_config_yours.json`
+
+**Multiple applications:** implement `YopCredentialsProvider` (or extend `YopFixedCredentialsProvider`) to load keys by appKey from a database or elsewhere, and call `YopCredentialsProviderRegistry.registerProvider(...)` once before building the client.
+
+### 4. Make API Calls
+
+`YopClient` is thread-safe. Create it once and reuse it; do not build a new client for every request.
 
 ```java
-import com.yeepay.yop.sdk.auth.credentials.PKICredentialsItem;
-import com.yeepay.yop.sdk.auth.credentials.YopPKICredentials;
-import com.yeepay.yop.sdk.config.enums.CertStoreType;
-import com.yeepay.yop.sdk.base.security.cert.parser.YopCertParserFactory;
-import com.yeepay.yop.sdk.security.CertTypeEnum;
-import com.yeepay.yop.sdk.security.cert.YopCertCategory;
+import com.yeepay.yop.sdk.exception.YopClientException;
+import com.yeepay.yop.sdk.exception.YopTracedException;
+import com.yeepay.yop.sdk.model.yos.YosDownloadInputStream;
+import com.yeepay.yop.sdk.model.yos.YosDownloadResponse;
 import com.yeepay.yop.sdk.service.common.YopClient;
 import com.yeepay.yop.sdk.service.common.YopClientBuilder;
 import com.yeepay.yop.sdk.service.common.request.YopRequest;
 import com.yeepay.yop.sdk.service.common.response.YopResponse;
-import com.yeepay.yop.sdk.model.yos.YosDownloadResponse;
-import com.yeepay.yop.sdk.model.yos.YosDownloadInputStream;
 import com.yeepay.yop.sdk.service.common.response.YosUploadResponse;
-import com.yeepay.yop.sdk.config.provider.file.YopCertConfig;
 import com.yeepay.yop.sdk.utils.JsonUtils;
-import com.yeepay.yop.sdk.utils.StreamUtils;
-import org.apache.commons.io.IOUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
+import java.io.File;
 import java.io.InputStream;
-import java.security.PrivateKey;
-import java.util.Map;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
+import java.util.Map;
 
 public class YopApiDemo {
-    private static final Logger LOGGER = LoggerFactory.getLogger(YopApiDemo.class);
 
-    public static void main(String[] args) {
-        // Example 1: GET Standard Request
-        getCommonExample();
+    // Thread-safe; reuse a single instance
+    private static final YopClient YOP_CLIENT = YopClientBuilder.builder().build();
 
-        // Example 2: POST Form Request
-        postFormExample();
+    private static final String APP_KEY = "替换为你的appKey";
 
-        // Example 3: POST JSON Format Request
-        postJsonExample();
+    public static void main(String[] args) throws Exception {
+        // 1. GET request with form parameters
+        YopRequest getRequest = new YopRequest("/rest/v1.0/trade/order/query", "GET");
+        getRequest.getRequestConfig().setAppKey(APP_KEY); // falls back to app_key in the config file
+        getRequest.addParameter("parentMerchantNo", "替换为你的商户编号");
+        getRequest.addParameter("merchantNo", "替换为你的商户编号");
+        getRequest.addParameter("orderId", "替换为你的商户订单号");
+        call(getRequest);
 
-        // Example 4: File Upload
-        fileUploadExample();
+        // 2. POST form request; use addEncryptParameter for sensitive fields
+        YopRequest formRequest = new YopRequest("替换为接口地址，如/rest/v1.0/xxx", "POST");
+        formRequest.getRequestConfig().setAppKey(APP_KEY);
+        formRequest.addParameter("orderId", "替换为你的商户订单号");
+        formRequest.addEncryptParameter("bankCardNo", "替换为敏感字段值");
+        call(formRequest);
 
-        // Example 5: File Download
-        fileDownloadExample();
-    }
+        // 3. POST json request (setContent sends json; use setEncryptContent to encrypt the whole body)
+        YopRequest jsonRequest = new YopRequest("替换为接口地址，如/rest/v1.0/xxx", "POST");
+        jsonRequest.getRequestConfig().setAppKey(APP_KEY);
+        Map<String, Object> body = new HashMap<>();
+        body.put("orderId", "替换为你的商户订单号");
+        jsonRequest.setContent(JsonUtils.toJsonString(body));
+        call(jsonRequest);
 
-    /**
-     * GET Standard Request Example
-     */
-    private static void getCommonExample() {
-        try {
-            // Create request object
-            YopRequest request = new YopRequest("/rest/v1.0/test/product-query/query-for-doc", "GET");
-            request.addParameter("string0", "dsbzb");
+        // 4. File upload: File keeps its name; for InputStream pass an extension or it is detected from the file header
+        YopRequest uploadRequest = new YopRequest("替换为上传接口地址，如/yos/v1.0/xxx", "POST");
+        uploadRequest.getRequestConfig().setAppKey(APP_KEY);
+        uploadRequest.addMutiPartFile("merQual", new File("替换为本地文件路径"));
+        YosUploadResponse uploadResponse = YOP_CLIENT.upload(uploadRequest);
+        System.out.println("upload result: " + uploadResponse.getStringResult());
 
-            // Set application information
-            String appKey = "app_10085525305"; // Replace with your application AppKey
-            request.getRequestConfig().setAppKey(appKey);
-            request.getRequestConfig().setSecurityReq("YOP-RSA2048-SHA256");
-
-            // Set authentication information
-//            request.getRequestConfig().setCredentials(new YopPKICredentials(
-//                    appKey, new PKICredentialsItem(getPrivateKey(
-//                    "YOUR_PRIVATE_KEY_STRING", // Replace with your private key
-//                    CertTypeEnum.RSA2048),
-//                    CertTypeEnum.RSA2048)));
-
-            // Send request
-            YopClient yopClient = YopClientBuilder.builder().build();
-            YopResponse response = yopClient.request(request);
-
-            // Process response
-            if (response != null && response.getResult() != null) {
-                LOGGER.info("API call successful: {}", response.getResult());
-                // Parse response.getResult() according to API documentation
-            } else {
-                LOGGER.warn("API call failed: {}", response.getResult());
-            }
-        } catch (Exception e) {
-            LOGGER.error("API call exception", e);
+        // 5. File download: always close the stream to avoid connection leaks
+        YopRequest downloadRequest = new YopRequest("替换为下载接口地址，如/yos/v1.0/xxx", "GET");
+        downloadRequest.getRequestConfig().setAppKey(APP_KEY);
+        downloadRequest.addParameter("fileName", "替换为文件名");
+        YosDownloadResponse downloadResponse = YOP_CLIENT.download(downloadRequest);
+        try (YosDownloadInputStream in = downloadResponse.getResult()) {
+            Files.copy(in, Paths.get("替换为本地保存路径"), StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
-    /**
-     * POST Form Request Example
-     */
-    private static void postFormExample() {
+    private static void call(YopRequest request) {
         try {
-            // Create request object
-            YopRequest request = new YopRequest("/rest/v1.0/test-wdc/test/http-json", "POST");
-
-            // Set application information
-            String appKey = "app_10085525305"; // Replace with your application AppKey
-            request.getRequestConfig().setAppKey(appKey);
-            request.getRequestConfig().setSecurityReq("YOP-RSA2048-SHA256");
-
-            // Set authentication information
-//            request.getRequestConfig().setCredentials(new YopPKICredentials(
-//                    appKey, new PKICredentialsItem(getPrivateKey(
-//                    "YOUR_PRIVATE_KEY_STRING", // Replace with your private key
-//                    CertTypeEnum.RSA2048),
-//                    CertTypeEnum.RSA2048)));
-
-            // Add form parameters
-            request.addParameter("string", "hello");
-
-            // Send request
-            YopClient yopClient = YopClientBuilder.builder().build();
-            YopResponse response = yopClient.request(request);
-
-            // Process response
-            if (response != null && response.getResult() != null) {
-                LOGGER.info("API call successful: {}", response.getResult());
-                // Parse response.getResult() according to API documentation
-            } else {
-                LOGGER.warn("API call failed: {}", response.getResult());
-            }
-        } catch (Exception e) {
-            LOGGER.error("API call exception", e);
+            YopResponse response = YOP_CLIENT.request(request);
+            // The result of non-download APIs is parsed into a Map; getStringResult() returns the raw JSON
+            System.out.println("requestId=" + response.getMetadata().getYopRequestId()
+                    + ", result=" + response.getStringResult());
+        } catch (YopClientException e) {
+            // Gateway business errors, parameter errors, etc.; for payment APIs query the order before retrying
+            System.err.println("call failed: " + e.getMessage());
+        } catch (RuntimeException e) {
+            // Since 5.0.0 error code and request id can be read uniformly
+            YopTracedException traced = YopTracedException.find(e);
+            System.err.println("call error, errorCode=" + (traced == null ? null : traced.getErrorCode())
+                    + ", requestId=" + (traced == null ? null : traced.getRequestId()));
         }
-    }
-
-    /**
-     * POST JSON Format Request Example
-     */
-    private static void postJsonExample() {
-        try {
-            // Create request object
-            YopRequest request = new YopRequest("/rest/v1.0/test-wdc/test/http-json", "POST");
-
-            // Set application information
-            String appKey = "app_10085525305"; // Replace with your application AppKey
-            request.getRequestConfig().setAppKey(appKey);
-            request.getRequestConfig().setSecurityReq("YOP-RSA2048-SHA256");
-
-            // Set authentication information
-//            request.getRequestConfig().setCredentials(new YopPKICredentials(
-//                    appKey, new PKICredentialsItem(getPrivateKey(
-//                    "YOUR_PRIVATE_KEY_STRING", // Replace with your private key
-//                    CertTypeEnum.RSA2048),
-//                    CertTypeEnum.RSA2048)));
-
-            // Build JSON request body
-            Map<String, Object> obj = new HashMap<>();
-            Map<String, Object> arg0 = new HashMap<>();
-            arg0.put("string", "hello");
-            obj.put("arg0", arg0);
-            request.setContent(JsonUtils.toJsonString(obj));
-
-            // Send request
-            YopClient yopClient = YopClientBuilder.builder().build();
-            YopResponse response = yopClient.request(request);
-
-            // Process response
-            if (response != null && response.getResult() != null) {
-                LOGGER.info("API call successful: {}", response.getResult());
-                // Parse response.getResult() according to API documentation
-            } else {
-                LOGGER.warn("API call failed: {}", response.getResult());
-            }
-        } catch (Exception e) {
-            LOGGER.error("API call exception", e);
-        }
-    }
-
-    /**
-     * File Upload Example
-     */
-    private static void fileUploadExample() {
-        try {
-            // Create request object
-            YopRequest request = new YopRequest("/rest/v1.0/file/upload", "POST");
-
-            // Set application information
-            String appKey = "app_10085525305"; // Replace with your application AppKey
-            request.getRequestConfig().setAppKey(appKey);
-            request.getRequestConfig().setSecurityReq("YOP-RSA2048-SHA256");
-
-            // Set authentication information
-//            request.getRequestConfig().setCredentials(new YopPKICredentials(
-//                    appKey, new PKICredentialsItem(getPrivateKey(
-//                    "YOUR_PRIVATE_KEY_STRING", // Replace with your private key
-//                    CertTypeEnum.RSA2048),
-//                    CertTypeEnum.RSA2048)));
-
-            // Add upload file
-            // Here using ClassLoader to get resource file, in actual use it can be a local file path
-            InputStream fileStream = YopApiDemo.class.getResourceAsStream("/your-file.txt");
-            request.addMultiPartFile("_file", fileStream);
-
-            // Send request
-            YopClient yopClient = YopClientBuilder.builder().build();
-            YosUploadResponse response = yopClient.upload(request);
-
-            // Process response
-            if (response != null && response.getResult() != null) {
-                LOGGER.info("File upload successful: {}", response.getResult());
-                // Parse response.getResult() according to API documentation
-            } else {
-                LOGGER.warn("File upload failed: {}", response.getResult());
-            }
-        } catch (Exception e) {
-            LOGGER.error("File upload exception", e);
-        }
-    }
-
-    /**
-     * File Download Example
-     */
-    private static void fileDownloadExample() {
-        YosDownloadInputStream downloadInputStream = null;
-        try {
-            // Create request object
-            YopRequest request = new YopRequest("/yos/v1.0/test/test/ceph-download", "GET");
-            request.addParameter("fileName", "example.txt");
-
-            // Set application information
-            String appKey = "app_10085525305"; // Replace with your application AppKey
-            request.getRequestConfig().setAppKey(appKey);
-            request.getRequestConfig().setSecurityReq("YOP-RSA2048-SHA256");
-
-            // Set authentication information
-//            request.getRequestConfig().setCredentials(new YopPKICredentials(
-//                    appKey, new PKICredentialsItem(getPrivateKey(
-//                    "YOUR_PRIVATE_KEY_STRING", // Replace with your private key
-//                    CertTypeEnum.RSA2048),
-//                    CertTypeEnum.RSA2048)));
-
-            // Send request
-            YopClient yopClient = YopClientBuilder.builder().build();
-            YosDownloadResponse response = yopClient.download(request);
-
-            // Process response
-            if (response != null && response.getResult() != null) {
-                downloadInputStream = response.getResult();
-                // Read downloaded file content
-                String fileContent = IOUtils.toString(downloadInputStream, "UTF-8");
-                LOGGER.info("File download successful, content length: {}", fileContent.length());
-
-                // In actual use, you can save the file content to a local file
-                // Files.write(Paths.get("downloaded-file.txt"), fileContent.getBytes());
-            } else {
-                LOGGER.warn("File download failed: {}", response.getResult());
-            }
-        } catch (Exception e) {
-            LOGGER.error("File download exception", e);
-        } finally {
-            // Close stream
-            StreamUtils.closeQuietly(downloadInputStream);
-        }
-    }
-
-    /**
-     * Get Private Key
-     */
-    private static PrivateKey getPrivateKey(String priKey, CertTypeEnum certType) {
-        final YopCertConfig yopCertConfig = new YopCertConfig();
-        yopCertConfig.setCertType(certType);
-        yopCertConfig.setValue(priKey);
-        yopCertConfig.setStoreType(CertStoreType.STRING);
-        return (PrivateKey) YopCertParserFactory.getCertParser(YopCertCategory.PRIVATE, certType).parse(yopCertConfig);
     }
 }
 ```
-**Important Note**: The above code is for illustration purposes. Please refer to the specific examples in the `yop-java-sdk-test` module and the [YeePay Open Platform Official API Documentation](https://open.yeepay.com/docs-v2) to build and send requests.
+
+**Notes:**
+*   The API paths and parameters above are only illustrative; follow the [YOP API documentation](https://open.yeepay.com/docs-v2).
+*   The signature algorithm is chosen from the configured private key, so `setSecurityReq` is usually unnecessary.
+*   To skip the config file, set the key on the request: `request.getRequestConfig().setCredentials(new YopPKICredentials(appKey, new PKICredentialsItem(privateKey, CertTypeEnum.RSA2048)))`.
+*   For a complete integration over plain HTTP without the SDK, see `YopRsaEncryptExample` (RSA) and `YopSM2EncryptExample` (SM2) in `yop-java-sdk-test`. They cover GET/POST form, POST json, upload, download, sensitive-field encryption, response signature verification and decryption.
 
 ---
 
@@ -404,7 +234,7 @@ For platform-type merchants who need to manage credentials for multiple downstre
 
 ## 🛠️ Advanced Features and Customization
 
-*   **Hardware Security Module (HSM) Integration**: The SDK design fully considers integration with hardware security modules. You can implement the `com.yeepay.yop.sdk.security.Encrypter` and `com.yeepay.yop.sdk.security.Signer` interfaces to delegate encryption and signing operations to your HSM device. For detailed guidance, please refer to the official documentation: [SDK-based HSM Integration](https://open.yeepay.com/docs/open/platform-doc/sdk_guide-sm/encryptor-support).
+*   **Hardware Security Module (HSM) Integration**: The SDK design fully considers integration with hardware security modules. You can implement `com.yeepay.yop.sdk.security.encrypt.YopEncryptor` (encryption) and `com.yeepay.yop.sdk.auth.signer.process.YopSignProcessor` (signing), register them with `YopEncryptorFactory.registerEncryptor` and `YopSignProcessorFactory.registerSignProcessor`, and delegate encryption and signing to your HSM device. For detailed guidance, please refer to the official documentation: [SDK-based HSM Integration](https://open.yeepay.com/docs/open/platform-doc/sdk_guide-sm/encryptor-support).
 
 *   **Custom HTTP Client**: If the default Apache HttpClient or optional OkHttp client does not meet your specific needs (e.g., requiring more detailed connection pool management, proxy configuration, etc.), you can implement the `com.yeepay.yop.sdk.http.YopHttpClient` interface and configure the SDK to use your custom implementation.
 

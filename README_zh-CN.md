@@ -1,7 +1,7 @@
 # 易宝开放平台 Java SDK (yop-java-sdk)
 
 [![Maven Central](https://img.shields.io/maven-central/v/com.yeepay.yop.sdk/yop-java-sdk.svg)](https://search.maven.org/artifact/com.yeepay.yop.sdk/yop-java-sdk)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
 [Read this document in English](README.md)
 
@@ -25,341 +25,171 @@
 ## 🏁 快速上手
 
 ### 1. 环境要求
-*   Java Development Kit (JDK) 1.8 或更高版本
+*   JDK 8 或更高版本（已验证 JDK 8 / 11 / 17 / 21 / 25）
 *   Maven 3.x 或 Gradle
 
 ### 2. 添加依赖
 
+`yop-java-sdk` 本身不带加解密实现，请按密钥类型再引入 `yop-java-sdk-crypto-inter`（RSA）或 `yop-java-sdk-crypto-gm`（SM2），两种都用就都引入。
+
 **Maven 用户:**
-请在您的项目 `pom.xml` 文件中添加以下依赖：
 ```xml
 <dependency>
   <groupId>com.yeepay.yop.sdk</groupId>
   <artifactId>yop-java-sdk</artifactId>
   <version>5.0.0</version> <!-- 请替换为最新的稳定版本 -->
 </dependency>
+<!-- 国际算法(RSA) -->
+<dependency>
+  <groupId>com.yeepay.yop.sdk</groupId>
+  <artifactId>yop-java-sdk-crypto-inter</artifactId>
+  <version>5.0.0</version>
+</dependency>
+<!-- 国密算法(SM2/SM3/SM4) -->
+<dependency>
+  <groupId>com.yeepay.yop.sdk</groupId>
+  <artifactId>yop-java-sdk-crypto-gm</artifactId>
+  <version>5.0.0</version>
+</dependency>
 ```
 
 **Gradle 用户:**
-请在您的 `build.gradle` 文件中添加以下依赖：
 ```groovy
 implementation 'com.yeepay.yop.sdk:yop-java-sdk:5.0.0' // 请替换为最新的稳定版本
+implementation 'com.yeepay.yop.sdk:yop-java-sdk-crypto-inter:5.0.0' // RSA
+implementation 'com.yeepay.yop.sdk:yop-java-sdk-crypto-gm:5.0.0'    // SM2
 ```
 
-### 3. 配置您的商户凭证
+**从 4.x 升级到 5.0.0：** SDK 依赖 `bcprov-jdk18on` / `bcpkix-jdk18on` 1.87。如果工程里（或 hutool、iText 等依赖）还带着 `bcprov-jdk15on` / `bcpkix-jdk15on`，请排除，避免 classpath 上同时出现两套 BouncyCastle。业务代码不需要修改。
 
-对于**单商户应用**，SDK 默认会从 `classpath:/config/yop_sdk_config_default.json` 路径加载配置文件。您只需：
-1.  复制以下模板文件到您项目的 `src/main/resources/config/` 目录下。
-2.  修改该文件中的 `app_key` (您的应用AppKey) 和 `isv_private_key` (您的应用私钥) 等关键参数。
+### 3. 配置商户凭证
+
+SDK 默认从 classpath 下的 `config/yop_sdk_config_default.json` 读取配置。单应用商户只需在项目的 `src/main/resources/config/` 下放一份同名文件，填写 `app_key` 和 `isv_private_key`，其余配置使用 SDK 内置默认值即可。
 
 ```json
-// 示例: yop_sdk_config_default.json
 {
-  "app_key": "YOUR_APP_KEY", // 替换为您的应用AppKey
-  "isv_private_key": { // 应用私钥配置
-    "value": "YOUR_PRIVATE_KEY_STRING" // 替换为您的应用私钥字符串
-  },
-  "yos_server_root": "https://yos.yeepay.com/yop-center", // YOP服务地址
-  "preferred_server_roots": [
-    "https://openapi.yeepay.com/yop-center"
-  ],
-  "yop_cert_store": {
-    "enable": false,
-    "valid_after_expire_period": 1674727773000
-  },
-  "yop_report": {
-    "enable": true,
-    "enable_success_report": true,
-    "send_interval_ms": 3000,
-    "stat_interval_ms": 5000,
-    "max_queue_size": 500,
-    "max_fail_count": 10,
-    "max_fail_count_per_exception": 5,
-    "max_elapsed_ms": 15000,
-    "max_packet_size": 50
-  },
-  "http_client": {
-    "connect_timeout": 10000, // 连接超时时间 (毫秒)
-    "connect_request_timeout": 5000,
-    "read_timeout": 30000 // 读取超时时间 (毫秒)
-  }
+  "app_key": "替换为你的appKey",
+  "isv_private_key": [
+    {
+      "app_key": "替换为你的appKey",
+      "store_type": "string",
+      "cert_type": "RSA2048",
+      "value": "替换为你的RSA私钥(PKCS8格式，Base64编码)"
+    }
+  ]
+  // 如需代理，增加：
+  // ,"proxy": { "host": "代理服务器ip", "port": 8080 }
 }
 ```
 
-**自定义配置文件路径:**
-如果您希望从其他位置加载配置文件，可以通过 JVM 参数 `-Dyop.sdk.config.file` 指定：
-*   **Mac/Linux:** `-Dyop.sdk.config.file=file:///path/to/your/yop_sdk_config.json`
-*   **Windows:** `-Dyop.sdk.config.file=file:///D:/path/to/your/yop_sdk_config.json`
+说明：
 
-具体容器（如 Tomcat, Jetty, WebLogic）的 JVM 参数设置方式，请参考原文档或相应容器的官方文档。
+*   `isv_private_key` 是数组，可同时配置 RSA 和 SM2 两把私钥；`store_type` 为 `string` 表示密钥文本（`file_p12` 表示 p12 文件，需配 `password`），`cert_type` 取值 `RSA2048` 或 `SM2`。三个字段都必填，缺少时私钥加载失败。
+*   文件支持 `//` 注释。
+*   一般不需要配置域名、超时、熔断等参数。内置默认值：普通接口 `preferred_server_roots` 为 `https://openapi-a.yeepay.com/yop-center`、`https://openapi-h.yeepay.com/yop-center`；文件上传下载 `yos_server_root` 为 `https://yos.yeepay.com/yop-center`；连接超时 3000ms、读超时 30000ms。确需覆盖时只写要改的字段，完整说明见[官方文档](https://open.yeepay.com/docs-v3/platform/201.md)附录。
 
-### 4. 发起您的第一次 API 调用
+**自定义配置文件路径:** 通过 JVM 参数 `-Dyop.sdk.config.file` 指定：
+*   **Mac/Linux:** `-Dyop.sdk.config.file=file:///path/to/yop_sdk_config_yours.json`
+*   **Windows:** `-Dyop.sdk.config.file=file:///D:/path/to/yop_sdk_config_yours.json`
+
+**多应用商户：** 实现 `YopCredentialsProvider`（或继承 `YopFixedCredentialsProvider`），从数据库等位置按 appKey 加载密钥，并在创建 client 之前调用一次 `YopCredentialsProviderRegistry.registerProvider(...)`。
+
+### 4. 发起 API 调用
+
+`YopClient` 线程安全，请单例复用，不要每次请求都新建。
 
 ```java
-import com.yeepay.yop.sdk.auth.credentials.PKICredentialsItem;
-import com.yeepay.yop.sdk.auth.credentials.YopPKICredentials;
-import com.yeepay.yop.sdk.config.enums.CertStoreType;
-import com.yeepay.yop.sdk.base.security.cert.parser.YopCertParserFactory;
-import com.yeepay.yop.sdk.security.CertTypeEnum;
-import com.yeepay.yop.sdk.security.cert.YopCertCategory;
+import com.yeepay.yop.sdk.exception.YopClientException;
+import com.yeepay.yop.sdk.exception.YopTracedException;
+import com.yeepay.yop.sdk.model.yos.YosDownloadInputStream;
+import com.yeepay.yop.sdk.model.yos.YosDownloadResponse;
 import com.yeepay.yop.sdk.service.common.YopClient;
 import com.yeepay.yop.sdk.service.common.YopClientBuilder;
 import com.yeepay.yop.sdk.service.common.request.YopRequest;
 import com.yeepay.yop.sdk.service.common.response.YopResponse;
-import com.yeepay.yop.sdk.model.yos.YosDownloadResponse;
-import com.yeepay.yop.sdk.model.yos.YosDownloadInputStream;
 import com.yeepay.yop.sdk.service.common.response.YosUploadResponse;
-import com.yeepay.yop.sdk.config.provider.file.YopCertConfig;
 import com.yeepay.yop.sdk.utils.JsonUtils;
-import com.yeepay.yop.sdk.utils.StreamUtils;
-import org.apache.commons.io.IOUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
+import java.io.File;
 import java.io.InputStream;
-import java.security.PrivateKey;
-import java.util.Map;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
+import java.util.Map;
 
 public class YopApiDemo {
-    private static final Logger LOGGER = LoggerFactory.getLogger(YopApiDemo.class);
 
-    public static void main(String[] args) {
-        // 示例1: GET 普通请求
-        getCommonExample();
+    // 线程安全，全局复用一个实例
+    private static final YopClient YOP_CLIENT = YopClientBuilder.builder().build();
 
-        // 示例2: POST Form表单请求
-        postFormExample();
+    private static final String APP_KEY = "替换为你的appKey";
 
-        // 示例3: POST JSON格式请求
-        postJsonExample();
+    public static void main(String[] args) throws Exception {
+        // 1. GET 请求，form 参数
+        YopRequest getRequest = new YopRequest("/rest/v1.0/trade/order/query", "GET");
+        getRequest.getRequestConfig().setAppKey(APP_KEY); // 不设置时使用配置文件中的 app_key
+        getRequest.addParameter("parentMerchantNo", "替换为你的商户编号");
+        getRequest.addParameter("merchantNo", "替换为你的商户编号");
+        getRequest.addParameter("orderId", "替换为你的商户订单号");
+        call(getRequest);
 
-        // 示例4: 文件上传
-        fileUploadExample();
+        // 2. POST 请求，form 参数；敏感字段用 addEncryptParameter 加密
+        YopRequest formRequest = new YopRequest("替换为接口地址，如/rest/v1.0/xxx", "POST");
+        formRequest.getRequestConfig().setAppKey(APP_KEY);
+        formRequest.addParameter("orderId", "替换为你的商户订单号");
+        formRequest.addEncryptParameter("bankCardNo", "替换为敏感字段值");
+        call(formRequest);
 
-        // 示例5: 文件下载
-        fileDownloadExample();
-    }
+        // 3. POST 请求，json 参数（setContent 后按 json 发送；需整体加密用 setEncryptContent）
+        YopRequest jsonRequest = new YopRequest("替换为接口地址，如/rest/v1.0/xxx", "POST");
+        jsonRequest.getRequestConfig().setAppKey(APP_KEY);
+        Map<String, Object> body = new HashMap<>();
+        body.put("orderId", "替换为你的商户订单号");
+        jsonRequest.setContent(JsonUtils.toJsonString(body));
+        call(jsonRequest);
 
-    /**
-     * GET 普通请求示例
-     */
-    private static void getCommonExample() {
-        try {
-            // 创建请求对象
-            YopRequest request = new YopRequest("/rest/v1.0/test/product-query/query-for-doc", "GET");
-            request.addParameter("string0", "dsbzb");
+        // 4. 文件上传：File 用原文件名；InputStream 可指定扩展名，不指定时按文件头识别
+        YopRequest uploadRequest = new YopRequest("替换为上传接口地址，如/yos/v1.0/xxx", "POST");
+        uploadRequest.getRequestConfig().setAppKey(APP_KEY);
+        uploadRequest.addMutiPartFile("merQual", new File("替换为本地文件路径"));
+        YosUploadResponse uploadResponse = YOP_CLIENT.upload(uploadRequest);
+        System.out.println("上传结果: " + uploadResponse.getStringResult());
 
-            // 设置应用信息
-            String appKey = "app_10085525305"; // 替换为您的应用AppKey
-            request.getRequestConfig().setAppKey(appKey);
-            request.getRequestConfig().setSecurityReq("YOP-RSA2048-SHA256");
-
-            // 设置认证信息
-//            request.getRequestConfig().setCredentials(new YopPKICredentials(
-//                    appKey, new PKICredentialsItem(getPrivateKey(
-//                    "YOUR_PRIVATE_KEY_STRING", // 替换为您的私钥
-//                    CertTypeEnum.RSA2048),
-//                    CertTypeEnum.RSA2048)));
-
-            // 发送请求
-            YopClient yopClient = YopClientBuilder.builder().build();
-            YopResponse response = yopClient.request(request);
-
-            // 处理响应
-            if (response != null && response.getResult() != null) {
-                LOGGER.info("API调用成功: {}", response.getResult());
-                // 根据API文档解析 response.getResult()
-            } else {
-                LOGGER.warn("API调用失败: {}", response.getResult());
-            }
-        } catch (Exception e) {
-            LOGGER.error("API调用异常", e);
+        // 5. 文件下载：用完必须关闭流，避免连接泄漏
+        YopRequest downloadRequest = new YopRequest("替换为下载接口地址，如/yos/v1.0/xxx", "GET");
+        downloadRequest.getRequestConfig().setAppKey(APP_KEY);
+        downloadRequest.addParameter("fileName", "替换为文件名");
+        YosDownloadResponse downloadResponse = YOP_CLIENT.download(downloadRequest);
+        try (YosDownloadInputStream in = downloadResponse.getResult()) {
+            Files.copy(in, Paths.get("替换为本地保存路径"), StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
-    /**
-     * POST Form表单请求示例
-     */
-    private static void postFormExample() {
+    private static void call(YopRequest request) {
         try {
-            // 创建请求对象
-            YopRequest request = new YopRequest("/rest/v1.0/test-wdc/test/http-json", "POST");
-
-            // 设置应用信息
-            String appKey = "app_10085525305"; // 替换为您的应用AppKey
-            request.getRequestConfig().setAppKey(appKey);
-            request.getRequestConfig().setSecurityReq("YOP-RSA2048-SHA256");
-
-            // 设置认证信息
-//            request.getRequestConfig().setCredentials(new YopPKICredentials(
-//                    appKey, new PKICredentialsItem(getPrivateKey(
-//                    "YOUR_PRIVATE_KEY_STRING", // 替换为您的私钥
-//                    CertTypeEnum.RSA2048),
-//                    CertTypeEnum.RSA2048)));
-
-            // 添加表单参数
-            request.addParameter("string", "你好");
-
-            // 发送请求
-            YopClient yopClient = YopClientBuilder.builder().build();
-            YopResponse response = yopClient.request(request);
-
-            // 处理响应
-            if (response != null && response.getResult() != null) {
-                LOGGER.info("API调用成功: {}", response.getResult());
-                // 根据API文档解析 response.getResult()
-            } else {
-                LOGGER.warn("API调用失败: {}", response.getResult());
-            }
-        } catch (Exception e) {
-            LOGGER.error("API调用异常", e);
+            YopResponse response = YOP_CLIENT.request(request);
+            // 非下载接口的业务结果已解析为 Map，原始 JSON 字符串用 getStringResult()
+            System.out.println("requestId=" + response.getMetadata().getYopRequestId()
+                    + ", result=" + response.getStringResult());
+        } catch (YopClientException e) {
+            // 网关业务错误、参数错误等；交易类接口超时请先查单，避免重复交易
+            System.err.println("调用失败: " + e.getMessage());
+        } catch (RuntimeException e) {
+            // 5.0.0 起可统一读取错误码和请求号，便于排查
+            YopTracedException traced = YopTracedException.find(e);
+            System.err.println("调用异常, errorCode=" + (traced == null ? null : traced.getErrorCode())
+                    + ", requestId=" + (traced == null ? null : traced.getRequestId()));
         }
-    }
-
-    /**
-     * POST JSON格式请求示例
-     */
-    private static void postJsonExample() {
-        try {
-            // 创建请求对象
-            YopRequest request = new YopRequest("/rest/v1.0/test-wdc/test/http-json", "POST");
-
-            // 设置应用信息
-            String appKey = "app_10085525305"; // 替换为您的应用AppKey
-            request.getRequestConfig().setAppKey(appKey);
-            request.getRequestConfig().setSecurityReq("YOP-RSA2048-SHA256");
-
-            // 设置认证信息
-//            request.getRequestConfig().setCredentials(new YopPKICredentials(
-//                    appKey, new PKICredentialsItem(getPrivateKey(
-//                    "YOUR_PRIVATE_KEY_STRING", // 替换为您的私钥
-//                    CertTypeEnum.RSA2048),
-//                    CertTypeEnum.RSA2048)));
-
-            // 构建JSON请求体
-            Map<String, Object> obj = new HashMap<>();
-            Map<String, Object> arg0 = new HashMap<>();
-            arg0.put("string", "你好");
-            obj.put("arg0", arg0);
-            request.setContent(JsonUtils.toJsonString(obj));
-
-            // 发送请求
-            YopClient yopClient = YopClientBuilder.builder().build();
-            YopResponse response = yopClient.request(request);
-
-            // 处理响应
-            if (response != null && response.getResult() != null) {
-                LOGGER.info("API调用成功: {}", response.getResult());
-                // 根据API文档解析 response.getResult()
-            } else {
-                LOGGER.warn("API调用失败: {}", response.getResult());
-            }
-        } catch (Exception e) {
-            LOGGER.error("API调用异常", e);
-        }
-    }
-
-    /**
-     * 文件上传示例
-     */
-    private static void fileUploadExample() {
-        try {
-            // 创建请求对象
-            YopRequest request = new YopRequest("/rest/v1.0/file/upload", "POST");
-
-            // 设置应用信息
-            String appKey = "app_10085525305"; // 替换为您的应用AppKey
-            request.getRequestConfig().setAppKey(appKey);
-            request.getRequestConfig().setSecurityReq("YOP-RSA2048-SHA256");
-
-            // 设置认证信息
-//            request.getRequestConfig().setCredentials(new YopPKICredentials(
-//                    appKey, new PKICredentialsItem(getPrivateKey(
-//                    "YOUR_PRIVATE_KEY_STRING", // 替换为您的私钥
-//                    CertTypeEnum.RSA2048),
-//                    CertTypeEnum.RSA2048)));
-
-            // 添加上传文件
-            // 这里使用ClassLoader获取资源文件，实际使用时可以是本地文件路径
-            InputStream fileStream = YopApiDemo.class.getResourceAsStream("/your-file.txt");
-            request.addMultiPartFile("_file", fileStream);
-
-            // 发送请求
-            YopClient yopClient = YopClientBuilder.builder().build();
-            YosUploadResponse response = yopClient.upload(request);
-
-            // 处理响应
-            if (response != null && response.getResult() != null) {
-                LOGGER.info("文件上传成功: {}", response.getResult());
-                // 根据API文档解析 response.getResult()
-            } else {
-                LOGGER.warn("文件上传失败: {}", response.getResult());
-            }
-        } catch (Exception e) {
-            LOGGER.error("文件上传异常", e);
-        }
-    }
-
-    /**
-     * 文件下载示例
-     */
-    private static void fileDownloadExample() {
-        YosDownloadInputStream downloadInputStream = null;
-        try {
-            // 创建请求对象
-            YopRequest request = new YopRequest("/yos/v1.0/test/test/ceph-download", "GET");
-            request.addParameter("fileName", "example.txt");
-
-            // 设置应用信息
-            String appKey = "app_10085525305"; // 替换为您的应用AppKey
-            request.getRequestConfig().setAppKey(appKey);
-            request.getRequestConfig().setSecurityReq("YOP-RSA2048-SHA256");
-
-            // 设置认证信息
-//            request.getRequestConfig().setCredentials(new YopPKICredentials(
-//                    appKey, new PKICredentialsItem(getPrivateKey(
-//                    "YOUR_PRIVATE_KEY_STRING", // 替换为您的私钥
-//                    CertTypeEnum.RSA2048),
-//                    CertTypeEnum.RSA2048)));
-
-            // 发送请求
-            YopClient yopClient = YopClientBuilder.builder().build();
-            YosDownloadResponse response = yopClient.download(request);
-
-            // 处理响应
-            if (response != null && response.getResult() != null) {
-                downloadInputStream = response.getResult();
-                // 读取下载的文件内容
-                String fileContent = IOUtils.toString(downloadInputStream, "UTF-8");
-                LOGGER.info("文件下载成功，内容长度: {}", fileContent.length());
-
-                // 实际使用时，可以将文件内容保存到本地文件
-                // Files.write(Paths.get("downloaded-file.txt"), fileContent.getBytes());
-            } else {
-                LOGGER.warn("文件下载失败: {}", response.getResult());
-            }
-        } catch (Exception e) {
-            LOGGER.error("文件下载异常", e);
-        } finally {
-            // 关闭流
-            StreamUtils.closeQuietly(downloadInputStream);
-        }
-    }
-
-    /**
-     * 获取私钥
-     */
-    private static PrivateKey getPrivateKey(String priKey, CertTypeEnum certType) {
-        final YopCertConfig yopCertConfig = new YopCertConfig();
-        yopCertConfig.setCertType(certType);
-        yopCertConfig.setValue(priKey);
-        yopCertConfig.setStoreType(CertStoreType.STRING);
-        return (PrivateKey) YopCertParserFactory.getCertParser(YopCertCategory.PRIVATE, certType).parse(yopCertConfig);
     }
 }
 ```
-**重要提示**: 上述代码为示意。请务必参考 `yop-java-sdk-test` 模块中的具体示例以及[易宝开放平台官方API文档](https://open.yeepay.com/docs-v2)来构建和发起请求。
+
+**说明：**
+*   上面的接口地址和参数只是示意，请以[易宝开放平台 API 文档](https://open.yeepay.com/docs-v2)为准。
+*   签名算法按配置的私钥自动选择，一般不需要调用 `setSecurityReq`。
+*   不想放配置文件时，可在请求上直接指定密钥：`request.getRequestConfig().setCredentials(new YopPKICredentials(appKey, new PKICredentialsItem(privateKey, CertTypeEnum.RSA2048)))`。
+*   不引入 SDK、直接用 HTTP 对接的完整示例见 `yop-java-sdk-test` 中的 `YopRsaEncryptExample`（RSA）和 `YopSM2EncryptExample`（SM2），覆盖 GET/POST form、POST json、上传、下载、敏感字段加密、响应验签与解密。
 
 ---
 
@@ -404,7 +234,7 @@ public class YopApiDemo {
 
 ## 🛠️ 高级特性与定制
 
-*   **对接硬件加密机 (HSM)**: SDK 设计充分考虑了与硬件加密机的集成。您可以实现 `com.yeepay.yop.sdk.security.Encrypter` 和 `com.yeepay.yop.sdk.security.Signer` 接口，将加密和签名操作代理到您的 HSM 设备。详细指引请参考官方文档：[基于SDK对接加密机](https://open.yeepay.com/docs/open/platform-doc/sdk_guide-sm/encryptor-support)。
+*   **对接硬件加密机 (HSM)**: SDK 设计充分考虑了与硬件加密机的集成。您可以实现 `com.yeepay.yop.sdk.security.encrypt.YopEncryptor`（加解密）和 `com.yeepay.yop.sdk.auth.signer.process.YopSignProcessor`（签名验签）接口，并通过 `YopEncryptorFactory.registerEncryptor`、`YopSignProcessorFactory.registerSignProcessor` 注册，将加密和签名操作代理到您的 HSM 设备。详细指引请参考官方文档：[基于SDK对接加密机](https://open.yeepay.com/docs/open/platform-doc/sdk_guide-sm/encryptor-support)。
 
 *   **自定义 HTTP 客户端**: 如果默认的 Apache HttpClient 或可选的 OkHttp 客户端不满足您的特定需求（例如，需要更细致的连接池管理、代理配置等），您可以实现 `com.yeepay.yop.sdk.http.YopHttpClient` 接口，并配置 SDK 使用您的自定义实现。
 
