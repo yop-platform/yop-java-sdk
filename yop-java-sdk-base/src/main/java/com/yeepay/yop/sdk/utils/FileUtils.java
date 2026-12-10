@@ -20,6 +20,7 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.util.regex.Pattern;
 
 import static com.yeepay.yop.sdk.YopConstants.FILE_PROTOCOL_PREFIX;
 
@@ -39,6 +40,13 @@ public final class FileUtils {
 
     private static final String DEFAULT_FILE_EXT = ".bin";
 
+    /**
+     * 调用方指定的扩展名。可选一个前导点，主体是 1 到 10 位字母或数字，最多再带一段，如 .tar.gz。
+     * 自动识别出的扩展名不走这条规则。
+     */
+    private static final Pattern FILE_EXT_PATTERN = Pattern.compile(
+            "\\.[A-Za-z0-9]{1,10}(\\.[A-Za-z0-9]{1,10})?");
+
     public static String getFileName(InputStream file) {
         String fileName;
 //        if (file instanceof FileInputStream) {
@@ -53,6 +61,28 @@ public final class FileUtils {
 
     public static String randomFileName(int len, String fileExt) {
         return System.currentTimeMillis() + "-yop-" + RandomStringUtils.randomAlphanumeric(len) + fileExt;
+    }
+
+    /**
+     * 规范调用方指定的扩展名，并在读流和发上传请求之前拒绝不合法的值。
+     * 空白或 null 视为未指定，返回 .bin。png 与 .pdf 都可以，统一补上前导点。
+     * 字母数字之外的字符（路径分隔符、引号、空格、换行）以及单独的点都不能作为扩展名。
+     *
+     * @param fileExt 调用方传入的扩展名
+     * @return 带前导点的扩展名
+     */
+    public static String normalizeFileExt(String fileExt) {
+        if (StringUtils.isBlank(fileExt)) {
+            return DEFAULT_FILE_EXT;
+        }
+        String ext = fileExt.trim();
+        if (!ext.startsWith(".")) {
+            ext = "." + ext;
+        }
+        if (!FILE_EXT_PATTERN.matcher(ext).matches()) {
+            throw new YopClientException("invalid file extension: " + fileExt);
+        }
+        return ext;
     }
 
     public static String getFileExt(File file) {

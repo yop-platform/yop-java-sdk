@@ -8,6 +8,7 @@ import com.yeepay.yop.sdk.model.BaseRequest;
 import com.yeepay.yop.sdk.model.FileParam;
 import com.yeepay.yop.sdk.model.YopRequestConfig;
 import com.yeepay.yop.sdk.utils.CheckUtils;
+import com.yeepay.yop.sdk.utils.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.ByteArrayOutputStream;
@@ -152,7 +153,8 @@ public class YopRequest extends BaseRequest {
 
     public YopRequest addMultiPartFile(String name, InputStream inputStream, String fileExtName) {
         validateParameter(name, inputStream);
-        multipartFiles.put(name, new FileParam(restartStream(inputStream), fileExtName));
+        String normalizedExt = FileUtils.normalizeFileExt(fileExtName);
+        multipartFiles.put(name, new FileParam(restartStream(inputStream), normalizedExt));
         return this;
     }
 
