@@ -81,18 +81,16 @@ mvn clean install
 
 ----------------------------------------
 
-TITLE: Deploying YOP SDK to Remote Maven Repository
-DESCRIPTION: The project version is ${revision}${changelist} (revision=5.0.0 in the parent pom). By default a release version is built; the dev profile appends -SNAPSHOT. Use the yeepay profile for the internal repository and the release profile for Sonatype. To start the next version, change only the revision property. Requires Maven 3.5+ and repository credentials in settings.xml.
+TITLE: Deploying YOP SDK to Maven Central
+DESCRIPTION: The project version is ${revision}${changelist} (revision=5.0.0 in the parent pom). By default a release version is built; -Pdev appends -SNAPSHOT for a local build only. Publish to Maven Central with -Prelease, then publish the validated deployment in the Central Portal. The Yeepay private repository no longer accepts a local mvn deploy, so there is no yeepay profile. To start the next version, change only the revision property. Requires Maven 3, JDK 8, and a Central Portal user token in settings.xml under server id central.
 SOURCE: https://github.com/yop-platform/yop-java-sdk/blob/develop/pom.xml
 
 LANGUAGE: Shell
 CODE:
 ```
-# internal snapshot (5.0.0-SNAPSHOT)
-mvn clean deploy -Pyeepay,dev -DskipTests
-# internal release (5.0.0)
-mvn clean deploy -Pyeepay -DskipTests
-# Sonatype release (5.0.0)
+# local snapshot build, does not upload (5.0.0-SNAPSHOT)
+mvn clean install -Pdev -DskipTests
+# Maven Central (5.0.0). Do not combine with -Pdev.
 mvn clean deploy -Prelease -DskipTests
 ```
 

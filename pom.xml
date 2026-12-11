@@ -27,7 +27,7 @@
     <description>本项目用于对接 YOP 上面的 API。</description>
 
     <properties>
-        <!-- 版本号只改 revision；默认产出正式版本，加 -Pdev 产出 SNAPSHOT 用于提测 -->
+        <!-- 版本号只改 revision；默认产出正式版本，加 -Pdev 在本地打出 SNAPSHOT -->
         <revision>5.0.0</revision>
         <changelist></changelist>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -341,20 +341,20 @@
                     </executions>
                 </plugin>
 
-                <!-- Javadoc -->
+                <!-- Javadoc：只在 -Prelease 引用。3.x 用 doclint，替代 2.9.1 的 additionalparam -->
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-javadoc-plugin</artifactId>
-                    <version>2.9.1</version>
+                    <version>3.12.0</version>
                     <configuration>
+                        <doclint>none</doclint>
                         <charset>UTF-8</charset>
                         <encoding>UTF-8</encoding>
                         <docencoding>UTF-8</docencoding>
-                        <additionalparam>-Xdoclint:none</additionalparam>
                     </configuration>
                     <executions>
                         <execution>
-                            <phase>package</phase>
+                            <id>attach-javadocs</id>
                             <goals>
                                 <goal>jar</goal>
                             </goals>
@@ -578,16 +578,6 @@
             </plugin>
 
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-source-plugin</artifactId>
-            </plugin>
-
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-javadoc-plugin</artifactId>
-            </plugin>
-
-            <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>versions-maven-plugin</artifactId>
                 <version>2.7</version>
@@ -604,16 +594,18 @@
 
     <scm>
         <url>https://github.com/yop-platform/yop-java-sdk</url>
-        <connection>scm:git:git@github.com:yop-platform/yop-java-sdk.git</connection>
+        <connection>scm:git:https://github.com/yop-platform/yop-java-sdk.git</connection>
         <developerConnection>scm:git:git@github.com:yop-platform/yop-java-sdk.git</developerConnection>
-        <tag>v4.4.14</tag>
+        <tag>v5.0.0</tag>
     </scm>
 
     <developers>
         <developer>
-            <name>baitao.ji</name>
-            <email>baitao.ji@yeepay.com</email>
-            <organization>Yeepay Inc, Ltd</organization>
+            <id>yop</id>
+            <name>yop</name>
+            <email>yop@yeepay.com</email>
+            <organization>YeePay Inc, Ltd</organization>
+            <organizationUrl>https://github.com/yop-platform</organizationUrl>
         </developer>
     </developers>
 
@@ -629,6 +621,16 @@
 
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                    </plugin>
+
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                    </plugin>
+
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-gpg-plugin</artifactId>
                     </plugin>
 
@@ -637,11 +639,11 @@
                         <artifactId>maven-release-plugin</artifactId>
                     </plugin>
 
-                    <!-- 需要 settings.xml 使用用户令牌凭据进行配置 -->
+                    <!-- 需要 settings.xml 使用用户令牌凭据进行配置，server id=central。不自动 Publish -->
                     <plugin>
                         <groupId>org.sonatype.central</groupId>
                         <artifactId>central-publishing-maven-plugin</artifactId>
-                        <version>0.5.0</version>
+                        <version>0.12.0</version>
                         <extensions>true</extensions>
                         <configuration>
                             <publishingServerId>central</publishingServerId>
@@ -649,43 +651,9 @@
                     </plugin>
                 </plugins>
             </build>
-
-            <distributionManagement>
-                <snapshotRepository>
-                    <id>sonatype-nexus-snapshots</id>
-                    <name>Sonatype Nexus Snapshots Repository</name>
-                    <url>https://oss.sonatype.org/content/repositories/snapshots/</url>
-                </snapshotRepository>
-                <repository>
-                    <id>sonatype-nexus-staging</id>
-                    <name>Sonatype Nexus Release Repository</name>
-                    <url>https://oss.sonatype.org/service/local/staging/deploy/maven2/</url>
-                </repository>
-                <!--        <repository>-->
-                <!--            <id>github-staging</id>-->
-                <!--            <name>GitHub OWNER Apache Maven Packages</name>-->
-                <!--            <url>https://maven.pkg.github.com/yop-platform/yop-java-sdk</url>-->
-                <!--        </repository>-->
-            </distributionManagement>
         </profile>
 
-        <profile>
-            <id>yeepay</id>
-            <distributionManagement>
-                <repository>
-                    <id>YeepayReleases</id>
-                    <name>Internal Releases</name>
-                    <url>http://artifact.paas.yp:8000/artifactory/yp3g-subsystem-release/</url>
-                </repository>
-                <snapshotRepository>
-                    <id>YeepaySnapshots</id>
-                    <name>Internal Snapshots</name>
-                    <url>http://artifact.paas.yp:8000/artifactory/yp3g-subsystem-snapshot/</url>
-                </snapshotRepository>
-            </distributionManagement>
-        </profile>
-
-        <!-- 提测用：版本带 -SNAPSHOT，配合 -Pyeepay 发到内部 snapshot 仓库；不影响 release(sonatype) 流程 -->
+        <!-- 本地提测：版本带 -SNAPSHOT。不要和 -Prelease 一起用，也不要拿来发内部私服 -->
         <profile>
             <id>dev</id>
             <properties>
