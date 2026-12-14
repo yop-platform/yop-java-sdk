@@ -15,7 +15,9 @@ import com.yeepay.yop.sdk.client.metric.event.host.YopHostRequestEvent;
 import com.yeepay.yop.sdk.client.metric.event.host.YopHostSuccessEvent;
 import com.yeepay.yop.sdk.exception.YopClientException;
 import com.yeepay.yop.sdk.exception.YopHttpException;
+import com.yeepay.yop.sdk.exception.YopNetworkException;
 import com.yeepay.yop.sdk.exception.YopServiceException;
+import com.yeepay.yop.sdk.exception.YopTracedException;
 import com.yeepay.yop.sdk.internal.Request;
 import com.yeepay.yop.sdk.model.BaseRequest;
 import com.yeepay.yop.sdk.model.BaseResponse;
@@ -85,20 +87,53 @@ public abstract class AbstractYopHttpClient implements YopHttpClient {
             }
             analyzedResponse = responseHandler.handle(new HttpResponseHandleContext(httpResponse, request, executionContext));
             return analyzedResponse;
-        } catch (YopClientException | YopHttpException e) {
+        } catch (YopClientException e) {
             ex = e;
+            if (StringUtils.isBlank(e.getRequestId())) {
+                e.setRequestId(request.getRequestId());
+            }
+            throw e;
+        } catch (YopHttpException e) {
+            ex = e;
+            if (StringUtils.isBlank(e.getRequestId())) {
+                e.setRequestId(request.getRequestId());
+            }
             throw e;
         } catch (Exception e) {
-            ex = e;
-            throw new YopHttpException("Unable to execute HTTP request, requestId:"
+            final YopNetworkException networkException = new YopNetworkException("Unable to execute HTTP request, requestId:"
                     + request.getRequestId() + ", apiUri:" + request.getResourcePath()
                     + ", serverHost:" + request.getEndpoint(), e);
+            networkException.setRequestId(request.getRequestId());
+            ex = networkException;
+            throw networkException;
         } finally {
             if (LOGGER.isDebugEnabled()) {
                 LOGGER.debug("Analyzed Response: {}, elapsed:{}ms", analyzedResponse,
                         System.currentTimeMillis() - beginTime);
             }
+            if (null != ex) {
+                logFailure(request, httpResponse, ex, System.currentTimeMillis() - beginTime);
+            }
             postExecute(beginTime, executionContext, request, analyzedResponse, httpResponse, ex);
+        }
+    }
+
+    /**
+     * 失败日志固定字段，便于按请求号排障；不打印请求体、应答体和密钥。
+     * 网关业务错误不附堆栈，网络异常和非预期异常附 throwable
+     */
+    private <Input extends BaseRequest> void logFailure(Request<Input> request, YopHttpResponse httpResponse,
+                                                        Exception ex, long elapsedMillis) {
+        final int httpStatus = null != httpResponse ? httpResponse.getStatusCode() : 0;
+        final String errorCode = ex instanceof YopTracedException ? ((YopTracedException) ex).getErrorCode() : "";
+        if (ex instanceof YopServiceException || (ex instanceof YopClientException && null == ex.getCause())) {
+            LOGGER.warn("Request Fail, requestId:{}, apiUri:{}, serverRoot:{}, httpStatus:{}, elapsedMillis:{}, exType:{}, errorCode:{}",
+                    request.getRequestId(), request.getResourcePath(), request.getEndpoint(), httpStatus, elapsedMillis,
+                    ex.getClass().getName(), errorCode);
+        } else {
+            LOGGER.warn("Request Fail, requestId:{}, apiUri:{}, serverRoot:{}, httpStatus:{}, elapsedMillis:{}, exType:{}, errorCode:{}",
+                    request.getRequestId(), request.getResourcePath(), request.getEndpoint(), httpStatus, elapsedMillis,
+                    ex.getClass().getName(), errorCode, ex);
         }
     }
 

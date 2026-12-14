@@ -5,7 +5,7 @@
     <artifactId>yop-java-sdk-parent</artifactId>
     <packaging>pom</packaging>
 
-    <version>4.4.16-SNAPSHOT</version>
+    <version>${revision}${changelist}</version>
 
     <modules>
         <module>yop-java-sdk-base</module>
@@ -27,6 +27,9 @@
     <description>本项目用于对接 YOP 上面的 API。</description>
 
     <properties>
+        <!-- 版本号只改 revision；默认产出正式版本，加 -Pdev 在本地打出 SNAPSHOT -->
+        <revision>5.0.0</revision>
+        <changelist></changelist>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <java.version>1.8</java.version>
         <maven.java.version>${java.version}</maven.java.version>
@@ -35,14 +38,12 @@
 
         <git-commit-id-plugin.version>4.9.10</git-commit-id-plugin.version>
 
-        <commons-lang3.version>3.6</commons-lang3.version>
+        <commons-lang3.version>3.18.0</commons-lang3.version>
         <commons-codec.version>1.10</commons-codec.version>
         <commons-collections4.version>4.1</commons-collections4.version>
-        <commons-io.version>2.14.0</commons-io.version>
-        <guava.version>30.0-jre</guava.version>
-        <jackson.version>2.13.4</jackson.version>
-        <!-- databind单独管理: 2.13.4.2为CVE-2022-42003/42004修复版, core、annotations无对应补丁版本 -->
-        <jackson-databind.version>2.13.4.2</jackson-databind.version>
+        <commons-io.version>2.18.0</commons-io.version>
+        <guava.version>33.4.8-jre</guava.version>
+        <jackson.version>2.15.4</jackson.version>
         <joda-time.version>2.9.4</joda-time.version>
         <junit.version>4.13.2</junit.version>
         <!-- 默认跳过测试(发布流程沿用), CI中通过 -Dsurefire.skip=false 显式开启 -->
@@ -50,11 +51,10 @@
         <org.springframework>5.3.27</org.springframework>
         <slf4j-api.version>1.7.21</slf4j-api.version>
         <swagger-annotations-version>1.5.15</swagger-annotations-version>
-        <bouncycastle.version>1.67</bouncycastle.version>
-        <tika-core.version>1.22</tika-core.version>
-        <httpcore.version>4.4.13</httpcore.version>
-        <httpcomponents.version>4.5.13</httpcomponents.version>
-        <okhttp.version>4.9.3</okhttp.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
+        <httpcore.version>4.4.16</httpcore.version>
+        <httpcomponents.version>4.5.14</httpcomponents.version>
+        <okhttp.version>4.12.0</okhttp.version>
         <jmh.version>1.33</jmh.version>
         <json-path.version>2.9.0</json-path.version>
         <sentinel.version>1.8.6</sentinel.version>
@@ -153,7 +153,7 @@
             <dependency>
                 <groupId>com.fasterxml.jackson.core</groupId>
                 <artifactId>jackson-databind</artifactId>
-                <version>${jackson-databind.version}</version>
+                <version>${jackson.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.fasterxml.jackson.datatype</groupId>
@@ -194,12 +194,6 @@
             </dependency>
 
             <dependency>
-                <groupId>org.apache.tika</groupId>
-                <artifactId>tika-core</artifactId>
-                <version>${tika-core.version}</version>
-            </dependency>
-
-            <dependency>
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-lang3</artifactId>
                 <version>${commons-lang3.version}</version>
@@ -218,13 +212,13 @@
 
             <dependency>
                 <groupId>org.bouncycastle</groupId>
-                <artifactId>bcprov-jdk15on</artifactId>
+                <artifactId>bcprov-jdk18on</artifactId>
                 <version>${bouncycastle.version}</version>
             </dependency>
 
             <dependency>
                 <groupId>org.bouncycastle</groupId>
-                <artifactId>bcpkix-jdk15on</artifactId>
+                <artifactId>bcpkix-jdk18on</artifactId>
                 <version>${bouncycastle.version}</version>
             </dependency>
 
@@ -347,20 +341,20 @@
                     </executions>
                 </plugin>
 
-                <!-- Javadoc -->
+                <!-- Javadoc：只在 -Prelease 引用。3.x 用 doclint，替代 2.9.1 的 additionalparam -->
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-javadoc-plugin</artifactId>
-                    <version>2.9.1</version>
+                    <version>3.12.0</version>
                     <configuration>
+                        <doclint>none</doclint>
                         <charset>UTF-8</charset>
                         <encoding>UTF-8</encoding>
                         <docencoding>UTF-8</docencoding>
-                        <additionalparam>-Xdoclint:none</additionalparam>
                     </configuration>
                     <executions>
                         <execution>
-                            <phase>package</phase>
+                            <id>attach-javadocs</id>
                             <goals>
                                 <goal>jar</goal>
                             </goals>
@@ -397,6 +391,9 @@
                                             <exclude>META-INF/*.SF</exclude>
                                             <exclude>META-INF/*.DSA</exclude>
                                             <exclude>META-INF/*.RSA</exclude>
+                                            <!-- 多版本类(guava、jackson 等)运行时用不到，且会让 JDK8 下的 shade 失败 -->
+                                            <exclude>META-INF/versions/**</exclude>
+                                            <exclude>module-info.class</exclude>
                                             <exclude>mozilla/*</exclude>
                                             <exclude>rebel.xml</exclude>
                                         </excludes>
@@ -543,6 +540,33 @@
                 <artifactId>maven-compiler-plugin</artifactId>
             </plugin>
 
+            <!-- 安装、发布时把 pom 中的 ${revision}${changelist} 替换为实际版本，否则依赖方无法解析父 pom -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>flatten-maven-plugin</artifactId>
+                <version>1.6.0</version>
+                <configuration>
+                    <updatePomFile>true</updatePomFile>
+                    <flattenMode>resolveCiFriendliesOnly</flattenMode>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>flatten</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>flatten</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>flatten-clean</id>
+                        <phase>clean</phase>
+                        <goals>
+                            <goal>clean</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
@@ -551,16 +575,6 @@
             <plugin>
                 <groupId>pl.project13.maven</groupId>
                 <artifactId>git-commit-id-plugin</artifactId>
-            </plugin>
-
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-source-plugin</artifactId>
-            </plugin>
-
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-javadoc-plugin</artifactId>
             </plugin>
 
             <plugin>
@@ -580,16 +594,18 @@
 
     <scm>
         <url>https://github.com/yop-platform/yop-java-sdk</url>
-        <connection>scm:git:git@github.com:yop-platform/yop-java-sdk.git</connection>
+        <connection>scm:git:https://github.com/yop-platform/yop-java-sdk.git</connection>
         <developerConnection>scm:git:git@github.com:yop-platform/yop-java-sdk.git</developerConnection>
-        <tag>v4.4.14</tag>
+        <tag>v5.0.0</tag>
     </scm>
 
     <developers>
         <developer>
-            <name>baitao.ji</name>
-            <email>baitao.ji@yeepay.com</email>
-            <organization>Yeepay Inc, Ltd</organization>
+            <id>yop</id>
+            <name>yop</name>
+            <email>yop@yeepay.com</email>
+            <organization>YeePay Inc, Ltd</organization>
+            <organizationUrl>https://github.com/yop-platform</organizationUrl>
         </developer>
     </developers>
 
@@ -605,6 +621,16 @@
 
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                    </plugin>
+
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                    </plugin>
+
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-gpg-plugin</artifactId>
                     </plugin>
 
@@ -613,52 +639,30 @@
                         <artifactId>maven-release-plugin</artifactId>
                     </plugin>
 
-                    <!-- 需要 settings.xml 使用用户令牌凭据进行配置 -->
+                    <!-- 需要 settings.xml 使用用户令牌凭据进行配置，server id=central。不自动 Publish -->
                     <plugin>
                         <groupId>org.sonatype.central</groupId>
                         <artifactId>central-publishing-maven-plugin</artifactId>
-                        <version>0.5.0</version>
+                        <version>0.12.0</version>
                         <extensions>true</extensions>
                         <configuration>
                             <publishingServerId>central</publishingServerId>
+                            <!-- 测试与示例模块不对外发布 -->
+                            <excludeArtifacts>
+                                <artifactId>yop-java-sdk-test</artifactId>
+                            </excludeArtifacts>
                         </configuration>
                     </plugin>
                 </plugins>
             </build>
-
-            <distributionManagement>
-                <snapshotRepository>
-                    <id>sonatype-nexus-snapshots</id>
-                    <name>Sonatype Nexus Snapshots Repository</name>
-                    <url>https://oss.sonatype.org/content/repositories/snapshots/</url>
-                </snapshotRepository>
-                <repository>
-                    <id>sonatype-nexus-staging</id>
-                    <name>Sonatype Nexus Release Repository</name>
-                    <url>https://oss.sonatype.org/service/local/staging/deploy/maven2/</url>
-                </repository>
-                <!--        <repository>-->
-                <!--            <id>github-staging</id>-->
-                <!--            <name>GitHub OWNER Apache Maven Packages</name>-->
-                <!--            <url>https://maven.pkg.github.com/yop-platform/yop-java-sdk</url>-->
-                <!--        </repository>-->
-            </distributionManagement>
         </profile>
 
+        <!-- 本地提测：版本带 -SNAPSHOT。不要和 -Prelease 一起用，也不要拿来发内部私服 -->
         <profile>
-            <id>yeepay</id>
-            <distributionManagement>
-                <repository>
-                    <id>YeepayReleases</id>
-                    <name>Internal Releases</name>
-                    <url>http://artifact.paas.yp:8000/artifactory/yp3g-subsystem-release/</url>
-                </repository>
-                <snapshotRepository>
-                    <id>YeepaySnapshots</id>
-                    <name>Internal Snapshots</name>
-                    <url>http://artifact.paas.yp:8000/artifactory/yp3g-subsystem-snapshot/</url>
-                </snapshotRepository>
-            </distributionManagement>
+            <id>dev</id>
+            <properties>
+                <changelist>-SNAPSHOT</changelist>
+            </properties>
         </profile>
     </profiles>
 </project>

@@ -91,11 +91,9 @@ public class YopPKISigner implements YopSigner {
         CredentialsItem credentialsItem = (CredentialsItem) credentials.getCredential();
         YopSignProcessor yopSignProcessor = YopSignProcessorFactory.getSignProcessor(credentialsItem.getCertType().name());
         String signature = yopSignProcessor.sign(canonicalRequest, credentialsItem) + "$" + yopSignProcessor.getDigestAlg();
-        LOGGER.debug("signature:{}", signature);
 
         // D.添加认证头
         String authorizationHeader = buildAuthzHeader(options, authString, headersToSign, signature);
-        LOGGER.debug("Authorization:{}", authorizationHeader);
         request.addHeader(Headers.AUTHORIZATION, authorizationHeader);
 
         // E.添加签名序列号

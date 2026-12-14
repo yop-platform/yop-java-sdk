@@ -74,7 +74,7 @@ public class KeepAsRawStringDeserializerTest {
     }
 
     /**
-     * 外部直接使用ObjectMapper时拿不到透传的原始报文，低版本JDK走反射、高版本JDK走重建，二者结果需语义一致
+     * 直接使用ObjectMapper反序列化，结果须与JsonUtils.load一致
      */
     @Test
     public void testLargeJsonWithoutRawJsonAttribute() throws IOException {
@@ -83,10 +83,36 @@ public class KeepAsRawStringDeserializerTest {
         final YopResponse response = new YopResponse();
         JsonUtils.getObjectMapper().readerForUpdating(response).readValue(content);
 
-        // 小数末尾零、超长整数均不可丢失，否则与透传原始报文的结果不等
+        // 小数末尾零、超长整数均不可丢失
         Assert.assertTrue(response.getStringResult().contains("1.10"));
         Assert.assertTrue(response.getStringResult().contains("12345678901234567890123"));
         Assert.assertEquals(load(content).getResult(), response.getResult());
+    }
+
+    /**
+     * 按解析树重新生成会去掉空白，结果须仍可再次解析；null 结果保持现有的空结果处理
+     */
+    @Test
+    public void testLargeJsonRebuildCompactAndNull() throws IOException {
+        final String spaced = "{ \"code\" : \"OPR00000\", \"items\" : [ 1, 2 ] }";
+        final YopResponse response = new YopResponse();
+        JsonUtils.getObjectMapper().readerForUpdating(response).readValue(buildContent(spaced, STRING_READER_THRESHOLD));
+        Assert.assertEquals("{\"code\":\"OPR00000\",\"items\":[1,2]}", response.getStringResult());
+        Assert.assertEquals(JsonUtils.getObjectMapper().readTree(spaced), JsonUtils.getObjectMapper().readTree(response.getStringResult()));
+
+        Assert.assertEquals(load(buildContent("null", 16)).getStringResult(),
+                load(buildContent("null", STRING_READER_THRESHOLD)).getStringResult());
+    }
+
+    /**
+     * 字符串结果中的引号、反斜杠须正确转义，保证可再次解析
+     */
+    @Test
+    public void testStringResultWithEscapes() throws IOException {
+        final String result = "\"a\\\"b\\\\c\"";
+        final YopResponse response = load(buildContent(result, 16));
+        Assert.assertEquals(result, response.getStringResult());
+        Assert.assertEquals("a\"b\\c", response.getResult());
     }
 
     private YopResponse load(String content) throws IOException {

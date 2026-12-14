@@ -4,6 +4,7 @@
  */
 package com.yeepay.yop.sdk.client.metric.report;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 
@@ -32,6 +33,11 @@ public abstract class AbstractYopReport implements YopReport {
     private Date beginDate = new Date();
 
     private Date endDate;
+
+    /**
+     * 已失败的发送次数，只在客户端队列里使用，不进入上报报文
+     */
+    private transient int sendFailCount;
 
     @Override
     public String getProvider() {
@@ -76,6 +82,15 @@ public abstract class AbstractYopReport implements YopReport {
 
     public void setEndDate(Date endDate) {
         this.endDate = endDate;
+    }
+
+    @JsonIgnore
+    public int getSendFailCount() {
+        return sendFailCount;
+    }
+
+    public int increaseSendFailCount() {
+        return ++sendFailCount;
     }
 
     @Override

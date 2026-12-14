@@ -42,6 +42,7 @@ public class YopMetadataResponseAnalyzer implements HttpResponseAnalyzer {
         YopHttpResponse httpResponse = context.getResponse();
         YopResponseMetadata metadata = response.getMetadata();
         metadata.setYopRequestId(httpResponse.getHeader(Headers.YOP_REQUEST_ID));
+        metadata.setHttpStatus(httpResponse.getStatusCode());
         metadata.setYopContentSha256(httpResponse.getHeader(Headers.YOP_CONTENT_SHA256));
         metadata.setYopSign(httpResponse.getHeader(Headers.YOP_SIGN));
         metadata.setYopVia(httpResponse.getHeader(Headers.YOP_VIA));
@@ -71,7 +72,7 @@ public class YopMetadataResponseAnalyzer implements HttpResponseAnalyzer {
 
     private void handleYopResponseMetadata(YopResponseMetadata metadata) {
         if (StringUtils.equals(metadata.getYopVia(), YopConstants.DEFAULT_SANDBOX_VIA)) {
-            LOGGER.info("response from sandbox-gateway");
+            LOGGER.debug("response from sandbox-gateway");
         }
     }
 }

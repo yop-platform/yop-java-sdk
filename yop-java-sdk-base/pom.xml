@@ -3,7 +3,7 @@
     <parent>
         <artifactId>yop-java-sdk-parent</artifactId>
         <groupId>com.yeepay.yop.sdk</groupId>
-        <version>4.4.16-SNAPSHOT</version>
+        <version>${revision}${changelist}</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
@@ -52,11 +52,6 @@
         <dependency>
             <groupId>joda-time</groupId>
             <artifactId>joda-time</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.apache.tika</groupId>
-            <artifactId>tika-core</artifactId>
         </dependency>
 
         <dependency>
