@@ -647,6 +647,10 @@
                         <extensions>true</extensions>
                         <configuration>
                             <publishingServerId>central</publishingServerId>
+                            <!-- 测试与示例模块不对外发布 -->
+                            <excludeArtifacts>
+                                <artifactId>yop-java-sdk-test</artifactId>
+                            </excludeArtifacts>
                         </configuration>
                     </plugin>
                 </plugins>
