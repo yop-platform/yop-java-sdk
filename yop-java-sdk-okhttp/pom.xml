@@ -9,6 +9,8 @@
 
     <artifactId>yop-java-sdk-okhttp</artifactId>
 
+    <name>yop-java-sdk-okhttp</name>
+
     <dependencies>
         <dependency>
             <groupId>com.yeepay.yop.sdk</groupId>

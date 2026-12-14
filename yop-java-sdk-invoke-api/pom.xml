@@ -9,6 +9,8 @@
 
     <artifactId>yop-java-sdk-invoke-api</artifactId>
 
+    <name>yop-java-sdk-invoke-api</name>
+
     <dependencies>
         <dependency>
             <groupId>com.yeepay.yop.sdk</groupId>

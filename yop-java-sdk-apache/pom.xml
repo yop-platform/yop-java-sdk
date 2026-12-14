@@ -9,6 +9,8 @@
 
     <artifactId>yop-java-sdk-apache</artifactId>
 
+    <name>yop-java-sdk-apache</name>
+
 
     <dependencies>
         <dependency>

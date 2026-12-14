@@ -9,4 +9,6 @@
 
     <artifactId>yop-java-sdk-api</artifactId>
 
+    <name>yop-java-sdk-api</name>
+
 </project>

@@ -9,6 +9,8 @@
 
     <artifactId>yop-java-sdk-test</artifactId>
 
+    <name>yop-java-sdk-test</name>
+
     <dependencies>
         <dependency>
             <groupId>com.yeepay.yop.sdk</groupId>
