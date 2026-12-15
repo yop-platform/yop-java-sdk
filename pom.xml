@@ -43,7 +43,7 @@
         <commons-collections4.version>4.1</commons-collections4.version>
         <commons-io.version>2.18.0</commons-io.version>
         <guava.version>33.4.8-jre</guava.version>
-        <jackson.version>2.15.4</jackson.version>
+        <jackson.version>2.18.11</jackson.version>
         <joda-time.version>2.9.4</joda-time.version>
         <junit.version>4.13.2</junit.version>
         <!-- 默认跳过测试(发布流程沿用), CI中通过 -Dsurefire.skip=false 显式开启 -->
