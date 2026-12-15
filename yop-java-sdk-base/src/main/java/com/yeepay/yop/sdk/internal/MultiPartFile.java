@@ -73,7 +73,7 @@ public class MultiPartFile implements Serializable {
     }
 
     public MultiPartFile(String fileExtName, InputStream in) throws IOException {
-        this.fileName = FileUtils.randomFileName(8, fileExtName);
+        this.fileName = FileUtils.randomFileName(8, FileUtils.normalizeFileExt(fileExtName));
         this.inputStream = getCheckedInputStream(in);
     }
 

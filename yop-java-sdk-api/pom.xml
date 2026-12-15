@@ -4,9 +4,11 @@
     <parent>
         <groupId>com.yeepay.yop.sdk</groupId>
         <artifactId>yop-java-sdk-parent</artifactId>
-        <version>4.4.16-SNAPSHOT</version>
+        <version>${revision}${changelist}</version>
     </parent>
 
     <artifactId>yop-java-sdk-api</artifactId>
+
+    <name>yop-java-sdk-api</name>
 
 </project>

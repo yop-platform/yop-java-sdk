@@ -3,11 +3,13 @@
     <parent>
         <artifactId>yop-java-sdk-parent</artifactId>
         <groupId>com.yeepay.yop.sdk</groupId>
-        <version>4.4.16-SNAPSHOT</version>
+        <version>${revision}${changelist}</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
     <artifactId>yop-java-sdk</artifactId>
+
+    <name>yop-java-sdk</name>
 
     <dependencies>
         <dependency>
@@ -61,6 +63,42 @@
                     <artifactId>yop-java-sdk-crypto-inter</artifactId>
                 </dependency>
             </dependencies>
+        </profile>
+        <!-- 本模块只聚合依赖、没有源码，Central 仍要求 sources/javadoc，发布时附带说明性的占位包 -->
+        <profile>
+            <id>release</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-jar-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>empty-sources-jar</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                                <configuration>
+                                    <classifier>sources</classifier>
+                                    <classesDirectory>${project.basedir}/src/release-placeholder</classesDirectory>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>empty-javadoc-jar</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                                <configuration>
+                                    <classifier>javadoc</classifier>
+                                    <classesDirectory>${project.basedir}/src/release-placeholder</classesDirectory>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
         </profile>
     </profiles>
 

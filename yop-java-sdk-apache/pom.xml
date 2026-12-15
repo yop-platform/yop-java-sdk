@@ -3,11 +3,14 @@
     <parent>
         <artifactId>yop-java-sdk-parent</artifactId>
         <groupId>com.yeepay.yop.sdk</groupId>
-        <version>4.4.16-SNAPSHOT</version>
+        <version>${revision}${changelist}</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
     <artifactId>yop-java-sdk-apache</artifactId>
+
+    <name>yop-java-sdk-apache</name>
+
 
     <dependencies>
         <dependency>

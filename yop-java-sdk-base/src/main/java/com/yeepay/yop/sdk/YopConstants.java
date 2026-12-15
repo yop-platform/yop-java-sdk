@@ -21,7 +21,7 @@ import java.util.UUID;
  */
 public interface YopConstants {
 
-    String VERSION = "4.4.15";
+    String VERSION = "5.0.0";
 
     String DEFAULT_ENCODING = "UTF-8";
 
@@ -86,6 +86,7 @@ public interface YopConstants {
      */
     String YOP_ENCRYPT_V1 = "yop-encrypt-v1";
     String SM4_CBC_PKCS5PADDING = "SM4/CBC/PKCS5Padding";
+    String SM4_ECB_PKCS5PADDING = "SM4/ECB/PKCS5Padding";
     String SM2 = "SM2";
     String AES = "AES";
     String AES_ECB_PKCS5PADDING = "AES/ECB/PKCS5Padding";

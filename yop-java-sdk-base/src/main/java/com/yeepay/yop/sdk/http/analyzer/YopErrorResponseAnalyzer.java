@@ -9,10 +9,10 @@ import com.yeepay.yop.sdk.http.YopHttpResponse;
 import com.yeepay.yop.sdk.model.BaseResponse;
 import com.yeepay.yop.sdk.model.YopErrorResponse;
 import com.yeepay.yop.sdk.utils.JsonUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import static com.yeepay.yop.sdk.constants.CharacterConstants.SLASH;
 
 /**
  * title:YopErrorResponseAnalyzer <br>
@@ -34,6 +34,8 @@ public class YopErrorResponseAnalyzer implements HttpResponseAnalyzer {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(YopErrorResponseAnalyzer.class);
 
+    private static final int SC_TOO_MANY_REQUESTS = 429;
+
     private YopErrorResponseAnalyzer() {
     }
 
@@ -47,39 +49,78 @@ public class YopErrorResponseAnalyzer implements HttpResponseAnalyzer {
             return false;
         }
         String resource = context.getOriginRequest().getEndpoint() + context.getOriginRequest().getResourcePath();
+        final String headerRequestId = response.getMetadata().getYopRequestId();
         // 5xx
         if (statusCode >= HttpStatus.SC_INTERNAL_SERVER_ERROR && statusCode != HttpStatus.SC_BAD_GATEWAY) {
             YopServiceException yse = null;
-            String content = httpResponse.readContent();
-            if (null != content) {
-                YopErrorResponse yopErrorResponse = null;
-                try {
-                    yopErrorResponse = JsonUtils.loadFrom(content, YopErrorResponse.class);
-                } catch (Exception ex) {
-                    LOGGER.warn("Response Illegal, YopErrorResponse ParseFail, content:" + content, ex);
-                }
-                if (yopErrorResponse != null && yopErrorResponse.getMessage() != null) {
-                    yse = new YopServiceException(yopErrorResponse.getMessage());
-                    yse.setErrorCode(yopErrorResponse.getCode());
-                    yse.setSubErrorCode(yopErrorResponse.getSubCode());
-                    yse.setSubMessage(yopErrorResponse.getSubMessage());
-                    yse.setRequestId(yopErrorResponse.getRequestId());
-                    yse.setDocUrl(yopErrorResponse.getDocUrl());
-                }
+            final YopErrorResponse yopErrorResponse = parseErrorResponse(httpResponse.readContent(), statusCode);
+            if (yopErrorResponse != null && yopErrorResponse.getMessage() != null) {
+                yse = new YopServiceException(yopErrorResponse.getMessage());
+                yse.setErrorCode(yopErrorResponse.getCode());
+                yse.setSubErrorCode(yopErrorResponse.getSubCode());
+                yse.setSubMessage(yopErrorResponse.getSubMessage());
+                yse.setRequestId(yopErrorResponse.getRequestId());
+                yse.setDocUrl(yopErrorResponse.getDocUrl());
             }
             if (yse == null) {
                 yse = new YopServiceException(httpResponse.getStatusText());
-                yse.setRequestId(response.getMetadata().getYopRequestId());
+                yse.setRequestId(headerRequestId);
             }
             yse.setStatusCode(httpResponse.getStatusCode());
             yse.setErrorType(YopServiceException.ErrorType.Service);
             throw yse;
         } else if (statusCode == HttpStatus.SC_BAD_GATEWAY || statusCode == HttpStatus.SC_NOT_FOUND) {
-            throw new YopHttpException("ResponseError, Unexpected Response, statusCode:" + statusCode + ", resource:" + resource);
+            final YopHttpException httpException = new YopHttpException("ResponseError, Unexpected Response, statusCode:"
+                    + statusCode + ", resource:" + resource, statusCode);
+            httpException.setRequestId(headerRequestId);
+            throw httpException;
         } else {// 4xx
+            // 文案保持不变，状态码、请求号及 429 的网关错误体只放进字段
             final YopServiceException invokeEx = new YopServiceException("ReqParam Illegal, Bad Request, statusCode:" + statusCode + ", resource:" + resource);
             invokeEx.setErrorType(YopServiceException.ErrorType.Client);
+            invokeEx.setStatusCode(statusCode);
+            invokeEx.setRequestId(headerRequestId);
+            if (statusCode == SC_TOO_MANY_REQUESTS) {
+                fillRateLimitError(invokeEx, parseErrorResponse(httpResponse.readContent(), statusCode));
+            }
             throw invokeEx;
+        }
+    }
+
+    /**
+     * 429 标准错误体：code、subCode、requestId 写入对应字段，网关 message 放进 subMessage，网关 subMessage 附在括号里
+     */
+    private void fillRateLimitError(YopServiceException invokeEx, YopErrorResponse errorResponse) {
+        if (null == errorResponse || StringUtils.isBlank(errorResponse.getCode())) {
+            return;
+        }
+        invokeEx.setErrorCode(errorResponse.getCode());
+        invokeEx.setSubErrorCode(errorResponse.getSubCode());
+        String subMessage = errorResponse.getMessage();
+        if (StringUtils.isNotBlank(errorResponse.getSubMessage())) {
+            subMessage = StringUtils.isBlank(subMessage) ? errorResponse.getSubMessage()
+                    : subMessage + "(" + errorResponse.getSubMessage() + ")";
+        }
+        invokeEx.setSubMessage(subMessage);
+        if (StringUtils.isNotBlank(errorResponse.getRequestId())) {
+            invokeEx.setRequestId(errorResponse.getRequestId());
+        }
+        invokeEx.setDocUrl(errorResponse.getDocUrl());
+    }
+
+    /**
+     * 解析网关错误体，失败返回 null；日志只记录状态码和报文长度，不记录报文内容
+     */
+    private YopErrorResponse parseErrorResponse(String content, int statusCode) {
+        if (null == content) {
+            return null;
+        }
+        try {
+            return JsonUtils.loadFrom(content, YopErrorResponse.class);
+        } catch (Exception ex) {
+            LOGGER.warn("Response Illegal, YopErrorResponse ParseFail, statusCode:{}, contentLength:{}, exType:{}",
+                    statusCode, content.length(), ex.getClass().getName());
+            return null;
         }
     }
 }

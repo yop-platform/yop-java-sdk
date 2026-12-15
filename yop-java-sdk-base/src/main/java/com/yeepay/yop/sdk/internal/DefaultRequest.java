@@ -3,7 +3,7 @@ package com.yeepay.yop.sdk.internal;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.yeepay.yop.sdk.constants.CharacterConstants;
-import com.yeepay.yop.sdk.exception.YopClientException;
+import com.yeepay.yop.sdk.exception.YopParamException;
 import com.yeepay.yop.sdk.http.Headers;
 import com.yeepay.yop.sdk.http.HttpMethodName;
 import com.yeepay.yop.sdk.http.YopContentType;
@@ -267,7 +267,7 @@ public class DefaultRequest<T extends BaseRequest> implements Request<T> {
         try {
             files.add(new MultiPartFile(file));
         } catch (Exception ex) {
-            throw new YopClientException("ReqParam Illegal, FileParam, name:" + name + ", value:" + file, ex);
+            throw new YopParamException(name, "ReqParam Illegal, FileParam, name:" + name + ", value:" + file, ex);
         }
     }
 
@@ -281,7 +281,7 @@ public class DefaultRequest<T extends BaseRequest> implements Request<T> {
         try {
             files.add(new MultiPartFile(in));
         } catch (Exception ex) {
-            throw new YopClientException("ReqParam Illegal, InputStreamParam, name:" + name + ", ex:", ex);
+            throw new YopParamException(name, "ReqParam Illegal, InputStreamParam, name:" + name + ", ex:", ex);
         }
     }
 
@@ -295,7 +295,7 @@ public class DefaultRequest<T extends BaseRequest> implements Request<T> {
         try {
             files.add(new MultiPartFile(fileParam.getFileExtName(), fileParam.getFileStream()));
         } catch (Exception ex) {
-            throw new YopClientException("ReqParam Illegal, InputStreamParam, name:" + name + ", ex:", ex);
+            throw new YopParamException(name, "ReqParam Illegal, InputStreamParam, name:" + name + ", ex:", ex);
         }
     }
 
@@ -422,7 +422,10 @@ public class DefaultRequest<T extends BaseRequest> implements Request<T> {
         if (!getHeaders().isEmpty()) {
             builder.append("Headers: (");
             for (Map.Entry<String, String> stringStringEntry : getHeaders().entrySet()) {
-                builder.append(stringStringEntry.getKey()).append(": ").append(stringStringEntry.getValue()).append(", ");
+                // Authorization 在有效期内可被重放，不输出
+                final String headerValue = Headers.AUTHORIZATION.equalsIgnoreCase(stringStringEntry.getKey())
+                        ? "******" : stringStringEntry.getValue();
+                builder.append(stringStringEntry.getKey()).append(": ").append(headerValue).append(", ");
             }
 
             builder.append(") ");

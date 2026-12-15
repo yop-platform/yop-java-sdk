@@ -7,6 +7,7 @@ package com.yeepay.yop.sdk.utils.support;
 
 import com.google.common.collect.Maps;
 import com.yeepay.yop.sdk.auth.credentials.PKICredentialsItem;
+import com.yeepay.yop.sdk.auth.signer.process.YopSignProcessor;
 import com.yeepay.yop.sdk.base.auth.signer.process.YopSignProcessorFactory;
 import com.yeepay.yop.sdk.security.CertTypeEnum;
 
@@ -27,11 +28,51 @@ public final class CashierSupport {
 
     private static final String CASHIER_URL = "https://cash.yeepay.com/cashier/std";
 
+    /**
+     * 生成标准收银台支付链接，sign 只含签名值，不带摘要算法后缀。
+     * 已接入的商户继续使用本方法，链接格式与之前版本一致
+     *
+     * @param privateKey 商户私钥，RSA 或 SM2
+     * @param appKey     应用标识
+     * @param merchantNo 系统商商编
+     * @param token      下单接口返回的 token
+     * @return 支付链接
+     */
     public static String getPayUrl(PrivateKey privateKey, String appKey, String merchantNo, String token) {
         return getPayUrl(privateKey, appKey, merchantNo, token, CASHIER_URL);
     }
 
+    /**
+     * 同 {@link #getPayUrl(PrivateKey, String, String, String)}，可指定收银台地址
+     */
     public static String getPayUrl(PrivateKey privateKey, String appKey, String merchantNo, String token, String cashierUrl) {
+        return buildPayUrl(privateKey, appKey, merchantNo, token, cashierUrl, false);
+    }
+
+    /**
+     * 生成标准收银台支付链接，sign 在签名值后拼接摘要算法：RSA 为 $SHA256，SM2 为 $SM3。
+     * 只在收银台验签要求带算法后缀时使用；已接入商户不要从 getPayUrl 切过来
+     *
+     * @param privateKey 商户私钥，RSA 或 SM2
+     * @param appKey     应用标识
+     * @param merchantNo 系统商商编
+     * @param token      下单接口返回的 token
+     * @return 支付链接
+     */
+    public static String getPayUrlWithDigestAlg(PrivateKey privateKey, String appKey, String merchantNo, String token) {
+        return getPayUrlWithDigestAlg(privateKey, appKey, merchantNo, token, CASHIER_URL);
+    }
+
+    /**
+     * 同 {@link #getPayUrlWithDigestAlg(PrivateKey, String, String, String)}，可指定收银台地址
+     */
+    public static String getPayUrlWithDigestAlg(PrivateKey privateKey, String appKey, String merchantNo, String token,
+                                                String cashierUrl) {
+        return buildPayUrl(privateKey, appKey, merchantNo, token, cashierUrl, true);
+    }
+
+    private static String buildPayUrl(PrivateKey privateKey, String appKey, String merchantNo, String token,
+                                      String cashierUrl, boolean withDigestAlg) {
         Map<String, String> params = Maps.newHashMap();
         params.put("appKey", appKey);
         //系统商商编
@@ -63,15 +104,26 @@ public final class CashierSupport {
             sb.append(name).append("=").append(value);
         }
 
-        String sign = signature(sb.toString(), privateKey);
+        String sign = withDigestAlg ? signatureWithDigestAlg(sb.toString(), privateKey) : signature(sb.toString(), privateKey);
         return cashierUrl + "?sign=" + sign + "&" + sb;
 
     }
 
-    // 获取请求收银台的sign
+    /**
+     * 收银台 sign，只含签名值。供 getPayUrl 使用，保持已接入商户的链接不变
+     */
     private static String signature(String plainText, PrivateKey privateKey) {
         CertTypeEnum certType = resolveCertType(privateKey);
         return YopSignProcessorFactory.getSignProcessor(certType.name()).sign(plainText, new PKICredentialsItem(privateKey, certType));
+    }
+
+    /**
+     * 收银台 sign，签名值后拼接 $摘要算法(RSA 为 SHA256，SM2 为 SM3)。供 getPayUrlWithDigestAlg 使用
+     */
+    private static String signatureWithDigestAlg(String plainText, PrivateKey privateKey) {
+        CertTypeEnum certType = resolveCertType(privateKey);
+        YopSignProcessor signProcessor = YopSignProcessorFactory.getSignProcessor(certType.name());
+        return signProcessor.sign(plainText, new PKICredentialsItem(privateKey, certType)) + "$" + signProcessor.getDigestAlg();
     }
 
     private static CertTypeEnum resolveCertType(PrivateKey privateKey) {
